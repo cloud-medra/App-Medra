@@ -15,6 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import EmpresaSelect from '../EmpresaSelect';
+import CampoMaestroAutocompletar from '../../../../shared/gestion/CampoMaestroAutocompletar';
 import { CENTRO_HEMODINAMIA } from '../../utils/constantesHemodinamia';
 import { soloDigitos, nombreEnMayusculas, limpiarInputConservandoCursor } from '../../../../implantes/gestionImplantes/utils/camposPaciente';
 import { verificarPeriodosBloque } from '../Cargastab/verificacionPeriodoBloque';
@@ -198,12 +199,12 @@ export const InformacionTab = forwardRef(({
 
             <div className="flex flex-col gap-1">
               <label className="text-etiqueta text-tinta-secundaria">Convenio</label>
-              <input
-                type="text"
+              <CampoMaestroAutocompletar
+                catalogo="convenios"
                 name="convenio"
                 value={formData.convenio}
                 onChange={handleGeneralChange}
-                className="h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
+                className="w-full h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
               />
             </div>
 
@@ -211,12 +212,12 @@ export const InformacionTab = forwardRef(({
               <label className="text-etiqueta text-tinta-secundaria flex items-center gap-1">
                 <ShieldCheck size={11} className="text-slate-400" /> Previsión
               </label>
-              <input
-                type="text"
+              <CampoMaestroAutocompletar
+                catalogo="previsiones"
                 name="prevision"
                 value={formData.prevision}
                 onChange={handleGeneralChange}
-                className="h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
+                className="w-full h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
               />
             </div>
 
@@ -224,12 +225,13 @@ export const InformacionTab = forwardRef(({
               <label className="text-etiqueta text-tinta-secundaria flex items-center gap-1">
                 <Stethoscope size={11} className="text-slate-400" /> Médico Tratante
               </label>
-              <input
-                type="text"
+              <CampoMaestroAutocompletar
+                catalogo="prestadores"
                 name="medico"
                 value={formData.medico}
                 onChange={handleGeneralChange}
-                className="h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
+                mostrarDetalle={(p) => p.especialidad}
+                className="w-full h-9 md:h-6.5 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
               />
             </div>
           </div>

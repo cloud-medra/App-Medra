@@ -60,6 +60,10 @@ export const MODULOS_GESTION = Object.freeze({
     tituloGestion: 'hemodinamia',
     tituloDetalle: 'Detalle de Gestión de Hemodinamia',
     placeholderNombre: 'Nombre del paciente',
+    // Empresa que el formulario de registro trae elegida (Hemodinamia trabaja
+    // con una sola). Se busca en el Maestro de Empresas por el comienzo del
+    // nombre (buscarEmpresaPorDefecto); se puede cambiar en cada registro.
+    empresaPorDefecto: 'ITMED',
     textoRegistros: 'registros de Hemodinamia',
     textoNuevosRegistros: 'nuevos registros',
     hojaSolicitud: 'Solicitud Hemodinamia',

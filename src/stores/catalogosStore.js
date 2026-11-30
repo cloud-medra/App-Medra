@@ -37,6 +37,10 @@ export const CATALOGOS = {
   // Instituciones / sucursales (Maestros → Instituciones y selector del header).
   instituciones: { coleccion: 'maestros_instituciones', enVivo: false },
   prestadores: { coleccion: 'maestros_prestadores', enVivo: false },
+  // Sugerencias de Convenio y Previsión en la pestaña Información de
+  // Implantes y Hemodinamia (CampoMaestroAutocompletar).
+  convenios: { coleccion: 'maestros_convenios', enVivo: false },
+  previsiones: { coleccion: 'maestros_previsiones', enVivo: false },
   // No es un maestro, pero se usa igual: notas del panel (Dashboard + Notas Admin).
   notas: { coleccion: 'administracion_notas', enVivo: false },
   // Bodega: maestro de productos (con sus totales de stock) y categorías /
@@ -198,6 +202,17 @@ export const upsertLocal = (nombre, id, cambios) => {
   if (idx >= 0) copia[idx] = nuevo;
   else copia.push(nuevo);
   actualizar(e, { datos: copia });
+};
+
+/**
+ * Reemplaza la copia local con datos que una pantalla ya leyó por su cuenta
+ * (ej. el listener de Maestros → Convenios). Sin efecto si el catálogo aún
+ * no se cargó: no cuesta lecturas y la próxima carga ya los traerá.
+ */
+export const reemplazarLocal = (nombre, datos) => {
+  const e = obtenerEntrada(nombre);
+  if (!e.estado.datos) return;
+  actualizar(e, { datos });
 };
 
 export const removeLocal = (nombre, id) => {

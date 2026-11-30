@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Save, X, Info, Loader2, AlertCircle } from 'lucide-react';
 import EmpresaSelect from '../../implantes/gestionImplantes/components/EmpresaSelect';
 import EstadoBadge from '../estadoGestion/EstadoBadge';
 import { moduloGestion } from '../modulosGestion';
+import { buscarEmpresaPorDefecto } from './sugerenciasMaestro';
+import { useCatalogo } from '../../../../../hooks/useCatalogo';
 import { LADOS, LADO_POR_DEFECTO } from '../../../../../../functions/bodymap/nucleo.mjs';
 
 // Formulario de registro de Gestión de Implantes y de Hemodinamia (`modulo`,
@@ -15,6 +17,10 @@ import { LADOS, LADO_POR_DEFECTO } from '../../../../../../functions/bodymap/nuc
 // para la siguiente. Si falla, el cursor va al campo con el error
 // (`handleGuardar` devuelve { ok, nueva, campo }); un error que no es de un
 // campo deja el cursor donde estaba.
+// Empresa por defecto (`config.empresaPorDefecto`, hoy solo Hemodinamia →
+// ITMED): un registro nuevo sin empresa la trae elegida, también después de
+// registrar (el formulario vuelve a quedar sin empresa). Al editar se respeta
+// la guardada. Sale del mismo catálogo que ya lee EmpresaSelect: sin lecturas extra.
 const GestionesForm = ({
   modulo = 'implantes',
   formData,
@@ -30,6 +36,16 @@ const GestionesForm = ({
   const refNombre = useRef(null);
   const refFecha = useRef(null);
   const enfocar = (campo) => ({ gestionId: refId, nombre: refNombre, fecha: refFecha })[campo]?.current?.focus();
+
+  const { datos: empresasCatalogo } = useCatalogo('empresas', { habilitado: Boolean(config.empresaPorDefecto) });
+  const nombreEmpresaPorDefecto = config.empresaPorDefecto
+    ? buscarEmpresaPorDefecto(empresasCatalogo, config.empresaPorDefecto)?.nombre
+    : null;
+  const faltaEmpresa = !editingId && !formData.empresa;
+  useEffect(() => {
+    if (!nombreEmpresaPorDefecto || !faltaEmpresa) return;
+    setFormData(prev => (prev.empresa ? prev : { ...prev, empresa: nombreEmpresaPorDefecto }));
+  }, [nombreEmpresaPorDefecto, faltaEmpresa, setFormData]);
 
   const onSubmitForm = async (e) => {
     e.preventDefault();

@@ -13,6 +13,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../../../../firebaseConfig';
+import { reemplazarLocal } from '../../../../stores/catalogosStore';
 import { ShieldCheck, Plus, Trash2, Search, Pencil, Save, X, History, Settings } from 'lucide-react';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
@@ -50,7 +51,11 @@ const PrevisionesMaestros = () => {
   useEffect(() => {
     const q = query(collection(db, COL_BASE), orderBy("fechaRegistro", "asc"));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      setPrevisiones(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const datos = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setPrevisiones(datos);
+      // Mantiene al día las sugerencias de la pestaña Información (Implantes
+      // y Hemodinamia) si ya se cargaron en esta sesión, sin lecturas extra.
+      reemplazarLocal('previsiones', datos);
     });
     return () => unsubscribe();
   }, []);
