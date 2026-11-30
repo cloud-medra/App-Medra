@@ -10,6 +10,14 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.2',
+    fecha: '2026-11-30',
+    cambios: [
+      'Hemodinamia → Gestión: el formulario de registro trae elegida la empresa ITMED (se puede cambiar).',
+      'Implantes y Hemodinamia → Información: Convenio, Previsión y Médico Tratante muestran sugerencias de Maestros al escribir.',
+    ],
+  },
+  {
     version: '1.0.1',
     fecha: '2026-11-26',
     cambios: [
