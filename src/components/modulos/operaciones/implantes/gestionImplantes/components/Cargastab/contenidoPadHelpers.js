@@ -1,3 +1,4 @@
+import { normalizarLote } from './cargasHelpers';
 // Edición de líneas de "Contenido del PAD" registradas en el formulario de
 // cotización (ver ContenidoPadRegistrado.jsx).
 
@@ -27,6 +28,6 @@ export const deBorrador = (borrador) => ({
   ...borrador,
   referencia: borrador.referencia.trim(),
   cantidad: Number(borrador.cantidad),
-  lote: String(borrador.lote || '').trim() || SIN_LOTE,
+  lote: normalizarLote(borrador.lote) || SIN_LOTE,
   vencimiento: borrador.vencimiento || SIN_FECHA,
 });

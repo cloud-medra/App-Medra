@@ -180,3 +180,23 @@ export const anchosConExtra = (anchos, extra) => {
   Object.entries(REPARTO_EXTRA).forEach(([k, peso]) => { resultado[k] = (anchos[k] || 0) + Math.floor(extra * peso); });
   return resultado;
 };
+
+// Lote: letras y números, las letras siempre en MAYÚSCULA (se ve y se guarda
+// así). Los valores fijos ('Sin lote', 'P', 'PAD') no pasan por aquí: se
+// normaliza solo lo que escribe el usuario, antes de aplicar esos defaults.
+export const normalizarLote = (lote) => String(lote ?? '').trim().toUpperCase();
+
+// onChange de un input de lote: pasa a mayúscula manteniendo el cursor donde
+// estaba (escribir en medio del texto no lo manda al final).
+export const leerLoteDelInput = (e) => {
+  const el = e.target;
+  const original = el.value;
+  const valor = original.toUpperCase();
+  if (valor !== original) {
+    const { selectionStart, selectionEnd } = el;
+    el.value = valor;
+    // Solo si el largo no cambió (p. ej. "ß" → "SS" lo cambia).
+    if (selectionStart != null && valor.length === original.length) el.setSelectionRange(selectionStart, selectionEnd);
+  }
+  return valor;
+};

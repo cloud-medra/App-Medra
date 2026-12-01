@@ -1,4 +1,4 @@
-import { CODIGO_SIN_OC } from './cargasHelpers';
+import { CODIGO_SIN_OC, normalizarLote } from './cargasHelpers';
 
 // Igual que construirItemContenidoPadDesdeFila (PadContenidoRow.jsx): sin
 // código, sin costo, sin precio y sin venta — la referencia principal es la
@@ -14,7 +14,7 @@ export const construirItemLoteDesdeFila = (fila, referenciaPadreId, contexto) =>
   totalCotizacion: 0,
   referencia: contexto.referencia,
   cantidad: Number(fila.cantidad) || 0,
-  lote: fila.lote.trim() || 'Sin lote',
+  lote: normalizarLote(fila.lote) || 'Sin lote',
   vencimiento: fila.vencimiento || '',
   empresaVinculada: contexto.empresaVinculada || '',
   tipoVinculado: contexto.tipoVinculado || 'P',

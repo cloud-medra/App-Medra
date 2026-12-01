@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.3',
+    fecha: '2026-12-01',
+    cambios: [
+      'Implantes y Hemodinamia → Cargas: el lote (también el del contenido de un PAD y los lotes adicionales) se escribe y se guarda siempre en mayúscula.',
+    ],
+  },
+  {
     version: '1.0.2',
     fecha: '2026-11-30',
     cambios: [

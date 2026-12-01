@@ -1,4 +1,5 @@
 import { CODIGO_SIN_OC } from './cargasHelpers';
+import { normalizarLote } from '../../../../implantes/gestionImplantes/components/Cargastab/cargasHelpers';
 
 export const construirItemLoteDesdeFila = (fila, referenciaPadreId, contexto) => ({
   id: crypto.randomUUID(),
@@ -7,7 +8,7 @@ export const construirItemLoteDesdeFila = (fila, referenciaPadreId, contexto) =>
   totalCotizacion: 0,
   referencia: contexto.referencia,
   cantidad: Number(fila.cantidad) || 0,
-  lote: fila.lote.trim() || 'Sin lote',
+  lote: normalizarLote(fila.lote) || 'Sin lote',
   vencimiento: fila.vencimiento || '',
   empresaVinculada: contexto.empresaVinculada || '',
   tipoVinculado: contexto.tipoVinculado || 'P',

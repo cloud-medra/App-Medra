@@ -2,6 +2,7 @@ import React from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useAutocompleteReferencia } from './useAutocompleteReferencia';
 import { CODIGO_SIN_OC } from './cargasHelpers';
+import { normalizarLote, leerLoteDelInput } from '../../../../implantes/gestionImplantes/components/Cargastab/cargasHelpers';
 
 export const crearFilaContenidoPadVacia = () => ({
   tempId: crypto.randomUUID(),
@@ -24,7 +25,7 @@ export const construirItemContenidoPadDesdeFila = (fila, padPadreId, contexto) =
   totalCotizacion: contexto.totalCotizacion,
   referencia: fila.referencia.trim(),
   cantidad: Number(fila.cantidad) || 0,
-  lote: fila.lote.trim() || 'P',
+  lote: normalizarLote(fila.lote) || 'P',
   vencimiento: fila.vencimiento || '',
   empresaVinculada: fila.empresaVinculada || '',
   tipoVinculado: fila.tipoVinculado || 'P',
@@ -125,7 +126,7 @@ export const PadContenidoRow = ({ fila, onChange, onRemove, puedeEliminar }) => 
         <input
           type="text"
           value={fila.lote}
-          onChange={e => onChange({ ...fila, lote: e.target.value })}
+          onChange={e => onChange({ ...fila, lote: leerLoteDelInput(e) })}
           className="h-9 md:h-7 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal outline-none"
           placeholder="Ej: L-4521"
         />

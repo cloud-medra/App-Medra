@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useLayoutEffect, useCallback, useRef, useEffect } from 'react';
 // Reparto del ancho sobrante entre columnas de texto (igual que Implantes).
-import { anchosConExtra } from '../../../../implantes/gestionImplantes/components/Cargastab/cargasHelpers';
+import { anchosConExtra, normalizarLote, leerLoteDelInput } from '../../../../implantes/gestionImplantes/components/Cargastab/cargasHelpers';
 import { puedeSolicitarPrecioCargas } from '../../../../../maestros/shared/solicitudesPrecio/solicitudesPrecio';
 import { createPortal } from 'react-dom';
 import {
@@ -286,7 +286,7 @@ export const CotizacionCard = ({
         descriptorAuto: borrador.descriptorAuto || 'P',
         clase: borrador.clase || 'P',
         cantidad: cantidadNum,
-        lote: borrador.lote.trim() || 'P',
+        lote: normalizarLote(borrador.lote) || 'P',
         vencimiento: borrador.vencimiento || '',
         sinCodigo: false,
         vecesCosto: 1,
@@ -310,7 +310,7 @@ export const CotizacionCard = ({
         descriptorAuto: borrador.descriptorAuto || 'P',
         clase: borrador.clase || 'P',
         cantidad: cantidadNum,
-        lote: borrador.lote.trim() || 'Sin lote',
+        lote: normalizarLote(borrador.lote) || 'Sin lote',
         vencimiento: borrador.vencimiento || 'Sin fecha',
         sinCodigo: false,
         vecesCosto: 1,
@@ -336,7 +336,7 @@ export const CotizacionCard = ({
       descriptorAuto: borrador.descriptorAuto || 'P',
       clase: borrador.clase || 'P',
       cantidad: cantidadNum,
-      lote: edicionEsPad ? VALOR_LOTE_VENCIMIENTO_PAD : (borrador.lote.trim() || 'Sin lote'),
+      lote: edicionEsPad ? VALOR_LOTE_VENCIMIENTO_PAD : (normalizarLote(borrador.lote) || 'Sin lote'),
       vencimiento: edicionEsPad ? VALOR_LOTE_VENCIMIENTO_PAD : (borrador.vencimiento || 'Sin fecha'),
       sinCodigo: !borrador.codigo,
       vecesCosto,
@@ -645,7 +645,7 @@ export const CotizacionCard = ({
                               <input
                                 type="text"
                                 value={borrador.lote}
-                                onChange={e => setBorrador(prev => ({ ...prev, lote: e.target.value }))}
+                                onChange={e => { const lote = leerLoteDelInput(e); setBorrador(prev => ({ ...prev, lote })); }}
                                 className="w-full min-w-0 h-9 md:h-6.5 px-1 text-pequeno border border-blue-300 dark:border-blue-700 rounded bg-white dark:bg-gray-900 text-tinta-principal outline-none"
                               />
                             )}

@@ -15,6 +15,7 @@ import {
   Copy
 } from 'lucide-react';
 import { formatearFechaTabla, calcularCamposFinancieros, calcularVentaUnitaria, PORCENTAJE_RECARGO_HEMODINAMIA, SEGMENTO_HEMODINAMIA, esClasePad, VALOR_LOTE_VENCIMIENTO_PAD } from './cargasHelpers';
+import { normalizarLote, leerLoteDelInput } from '../../../../implantes/gestionImplantes/components/Cargastab/cargasHelpers';
 import { verificarPeriodosBloque } from './verificacionPeriodoBloque';
 import { construirTextoAdmisionNombre } from '../../utils/gestionesImportExport';
 import { useAutocompleteReferencia } from './useAutocompleteReferencia';
@@ -275,7 +276,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
       tempId: crypto.randomUUID(),
       referencia: draftContenido.referencia.trim(),
       cantidad: Number(draftContenido.cantidad),
-      lote: draftContenido.lote.trim() || 'Sin lote',
+      lote: normalizarLote(draftContenido.lote) || 'Sin lote',
       vencimiento: draftContenido.vencimiento || 'Sin fecha'
     };
 
@@ -319,7 +320,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
       ...draftLote,
       tempId: crypto.randomUUID(),
       cantidad: cantidadNum,
-      lote: draftLote.lote.trim() || 'Sin lote',
+      lote: normalizarLote(draftLote.lote) || 'Sin lote',
       vencimiento: draftLote.vencimiento || 'Sin fecha'
     };
 
@@ -349,7 +350,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
       totalCotizacion: nuevoItem.totalCotizacion ? Number(nuevoItem.totalCotizacion) : 0,
       referencia: nuevoItem.referencia.trim(),
       cantidad: Number(nuevoItem.cantidad) || 0,
-      lote: esPad ? VALOR_LOTE_VENCIMIENTO_PAD : (nuevoItem.lote.trim() || 'Sin lote'),
+      lote: esPad ? VALOR_LOTE_VENCIMIENTO_PAD : (normalizarLote(nuevoItem.lote) || 'Sin lote'),
       vencimiento: esPad ? VALOR_LOTE_VENCIMIENTO_PAD : (nuevoItem.vencimiento || 'Sin fecha'),
       codigo: nuevoItem.codigo || '',
       precio: Number(nuevoItem.precio) || 0,
@@ -726,7 +727,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
                 type="text"
                 value={esPad ? VALOR_LOTE_VENCIMIENTO_PAD : nuevoItem.lote}
                 disabled={esPad}
-                onChange={e => handleChange('lote', e.target.value)}
+                onChange={e => handleChange('lote', leerLoteDelInput(e))}
                 className={`h-9 md:h-7 px-2 text-subtitulo md:text-pequeno border rounded outline-none ${esPad
                   ? 'bg-slate-100 dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-tinta-secundaria'
                   : 'bg-white dark:bg-gray-900 border-slate-300 dark:border-gray-600 text-tinta-principal focus:ring-1 focus:ring-[#2383C2]'
@@ -857,7 +858,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
                   <input
                     type="text"
                     value={draftContenido.lote}
-                    onChange={e => handleDraftChange('lote', e.target.value)}
+                    onChange={e => handleDraftChange('lote', leerLoteDelInput(e))}
                     className="h-9 md:h-7 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal outline-none"
                     placeholder="Vacío = Sin lote"
                   />
@@ -924,7 +925,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
                 <span className="text-sky-700 dark:text-sky-400">Cantidad total: {cantidadTotalReferencia}</span>
                 <span className="text-sky-700 dark:text-sky-400">Asignada a otros lotes: {cantidadAsignadaLotes}</span>
                 <span className={restanteLotes === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-700 dark:text-sky-400'}>
-                  Queda en el lote principal ({nuevoItem.lote.trim() || 'sin especificar'}): {restanteLotes}
+                  Queda en el lote principal ({normalizarLote(nuevoItem.lote) || 'sin especificar'}): {restanteLotes}
                 </span>
               </div>
 
@@ -948,7 +949,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
                     <input
                       type="text"
                       value={draftLote.lote}
-                      onChange={e => handleDraftLoteChange('lote', e.target.value)}
+                      onChange={e => handleDraftLoteChange('lote', leerLoteDelInput(e))}
                       className="h-9 md:h-7 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal outline-none"
                       placeholder="Ej: L-9921"
                     />
