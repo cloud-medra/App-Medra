@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { productosDeCaja, moverElemento, lotesParaCorregir, enviosCorreccion } from './cajas';
+import { productosDeCaja, moverElemento, lotesParaCorregir, enviosCorreccion, conteosEfectivos } from './cajas';
 
 describe('productosDeCaja', () => {
   it('respeta el orden manual y deja al final los que no tienen, por nombre natural', () => {
@@ -65,5 +65,18 @@ describe('corrección: lotes y envío', () => {
     const r = enviosCorreccion({ inventario, conteos: { a: '5', b: '2' }, lotes, reales: { r1: { 'a|L1|2027-01-01': '0' } } });
     expect(r).toEqual({ conteos: { a: 5 }, devoluciones: { r1: { 'a|L1|2027-01-01': 2 } }, hayCambios: true });
     expect(enviosCorreccion({ inventario, conteos: { a: '0', b: '' }, lotes, reales: { r1: { 'a|L1|2027-01-01': '2' } } }).hayCambios).toBe(false);
+  });
+});
+
+describe('corrección: lo devuelto ya estaba en la caja', () => {
+  const lotes = lotesParaCorregir([{ id: 'r1', lineas: [{ productoId: 'a', nombre: 'A', lotes: [{ lote: 'L1', vencimiento: null, cantidad: 3 }] }] }]);
+  const inventario = { lineas: [{ productoId: 'a', contado: 0 }, { productoId: 'b', contado: 2 }] };
+
+  it('devolver 3 sube el contado de 0 a 3 (sin faltante); lo escrito a mano manda', () => {
+    const reales = { r1: { 'a|L1|': '0' } };
+    expect(conteosEfectivos({ inventario, lotes, reales })).toEqual({ a: '3', b: '2' });
+    expect(conteosEfectivos({ inventario, lotes, reales, escritos: { a: '1' }, editados: new Set(['a']) }).a).toBe('1');
+    const conteos = conteosEfectivos({ inventario, lotes, reales });
+    expect(enviosCorreccion({ inventario, conteos, lotes, reales })).toEqual({ conteos: { a: 3 }, devoluciones: { r1: { 'a|L1|': 3 } }, hayCambios: true });
   });
 });

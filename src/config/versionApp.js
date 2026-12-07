@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.5',
+    fecha: '2026-12-07',
+    cambios: [
+      'Bodega → Cajas → Corregir: lo que devuelves a la Bodega General se cuenta como que ya estaba en la caja (el contado real sube solo), así no queda como faltante. Puedes cambiar el contado a mano si hace falta.',
+    ],
+  },
+  {
     version: '1.0.4',
     fecha: '2026-12-07',
     cambios: [

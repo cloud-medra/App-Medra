@@ -45,6 +45,28 @@ export const lotesParaCorregir = (reposiciones = []) => reposiciones.flatMap((r)
   }))))
   .filter((x) => x.pendiente > 0);
 
+// Unidades a devolver por producto según lo escrito ("Repuesto real" vacío = todo repuesto).
+export const devolverPorProducto = (lotes = [], reales = {}) => lotes.reduce((acc, x) => {
+  const texto = reales[x.reposicionId]?.[x.clave];
+  if (texto === undefined || String(texto).trim() === '') return acc;
+  const n = x.pendiente - Number(texto);
+  if (Number.isInteger(n) && n > 0) acc[x.productoId] = (acc[x.productoId] || 0) + n;
+  return acc;
+}, {});
+
+// Contado real de cada producto del último inventario. Decisión del
+// 07-12-2026: devolver al corregir significa que esas unidades YA estaban en
+// la caja (se contó mal), así que el contado sube solo en lo devuelto y la
+// caja no queda con faltante. Si el usuario escribe el contado a mano
+// (`editados`), manda lo que escribió.
+export const conteosEfectivos = ({ inventario, escritos = {}, editados = new Set(), lotes = [], reales = {} }) => {
+  const devueltos = devolverPorProducto(lotes, reales);
+  return Object.fromEntries((inventario?.lineas || []).map((l) => [
+    l.productoId,
+    editados.has(l.productoId) ? escritos[l.productoId] ?? '' : String((Number(l.contado) || 0) + (devueltos[l.productoId] || 0)),
+  ]));
+};
+
 // Lo que se envía a la Function a partir de lo escrito en la pantalla:
 //   conteos: solo los productos cuyo contado cambió (vacío = sin cambio);
 //   devoluciones: por lote, registrado − repuesto real (vacío = todo repuesto).

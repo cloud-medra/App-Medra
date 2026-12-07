@@ -8,7 +8,7 @@ import { BotonRestablecerAnchos } from '../../../ui/BotonRestablecerAnchos';
 import { TablaBodega, FilaBodega, FilaAnchoCompleto } from '../shared/TablaBodega';
 import { TD_BODEGA as TD, useAnchosTablaBodega } from '../shared/anchosTablaBodega';
 import { useReferenciaDe } from '../shared/referencias';
-import { lotesParaCorregir, enviosCorreccion } from './cajas';
+import { lotesParaCorregir, enviosCorreccion, conteosEfectivos } from './cajas';
 
 const COLUMNAS_CONTEO = [
   { key: 'producto', label: 'Producto', ancho: 260, min: 110 },
@@ -38,7 +38,8 @@ const INPUT = 'h-6 px-1.5 border border-gray-300 dark:border-gray-600 rounded te
 const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
   const [datos, setDatos] = useState(null); // { inventario, reposiciones }
   const [errorCarga, setErrorCarga] = useState('');
-  const [conteos, setConteos] = useState({});
+  const [escritos, setEscritos] = useState({}); // contado escrito a mano
+  const [editados, setEditados] = useState(() => new Set()); // productos con contado escrito a mano
   const [reales, setReales] = useState({}); // { [repoId]: { [clave]: texto } }
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -58,7 +59,6 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
         const desde = inventario?.fecha?.toMillis?.() ?? null;
         const reposiciones = reps.filter((r) => desde === null || (r.fecha?.toMillis?.() ?? 0) >= desde);
         setDatos({ inventario, reposiciones });
-        setConteos(Object.fromEntries((inventario?.lineas || []).map((l) => [l.productoId, String(l.contado ?? '')])));
         setReales(Object.fromEntries(reposiciones.map((r) => [r.id, Object.fromEntries(
           (r.lineas || []).flatMap((l) => (l.lotes || []).map((lt) => [claveLoteReposicion(l.productoId, lt.lote, lt.vencimiento), String(pendienteDevolverLote(lt))])),
         )])));
@@ -68,6 +68,8 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
   }, [caja.id, caja.ultimoInventario?.id]);
 
   const lotes = useMemo(() => lotesParaCorregir(datos?.reposiciones || []), [datos]);
+  // Lo devuelto sube solo el contado real (ya estaba en la caja), salvo que se escriba a mano.
+  const conteos = useMemo(() => conteosEfectivos({ inventario: datos?.inventario, escritos, editados, lotes, reales }), [datos, escritos, editados, lotes, reales]);
   const envio = useMemo(() => enviosCorreccion({ inventario: datos?.inventario, conteos, lotes, reales }), [datos, conteos, lotes, reales]);
   const plan = useMemo(() => planCorreccionCaja({
     productos: caja.productos || {}, inventario: datos?.inventario || null,
@@ -129,7 +131,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
                   <div className="flex items-end justify-between gap-2">
                     <div>
                       <h4 className="text-etiqueta uppercase text-tinta-secundaria">1. Último inventario · {fechaHora(datos.inventario.fecha)} · {datos.inventario.usuario?.nombre || ''}</h4>
-                      <p className="text-secundario text-tinta-secundaria">Cambia lo contado donde te equivocaste. Lo que no cambies queda igual.</p>
+                      <p className="text-secundario text-tinta-secundaria">Cambia lo contado donde te equivocaste. Lo que devuelvas abajo se suma solo aquí (ya estaba en la caja); puedes cambiarlo a mano.</p>
                     </div>
                     <BotonRestablecerAnchos onClick={conteo.restablecerAnchos} personalizados={conteo.personalizados} />
                   </div>
@@ -147,7 +149,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
                             corregido: (
                               <td className={`${TD} !py-0 text-right`}>
                                 <input type="number" min="0" step="1" inputMode="numeric" value={conteos[l.productoId] ?? ''}
-                                  onChange={(e) => setConteos((c) => ({ ...c, [l.productoId]: e.target.value }))}
+                                  onChange={(e) => { const v = e.target.value; setEscritos((c) => ({ ...c, [l.productoId]: v })); setEditados((s) => new Set(s).add(l.productoId)); }}
                                   disabled={guardando} aria-label={`Contado real de ${l.nombre}`} className={INPUT} />
                               </td>
                             ),
@@ -163,7 +165,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
                 <div className="flex items-end justify-between gap-2">
                   <div>
                     <h4 className="text-etiqueta uppercase text-tinta-secundaria">{datos.inventario ? '2. ' : ''}Reposiciones {datos.inventario ? 'después de ese inventario' : 'recientes'}</h4>
-                    <p className="text-secundario text-tinta-secundaria">Indica por lote cuánto pusiste de verdad en la caja. El resto vuelve a la Bodega General, al mismo lote.</p>
+                    <p className="text-secundario text-tinta-secundaria">Indica por lote cuánto pusiste de verdad en la caja. El resto vuelve a la Bodega General, al mismo lote, y se cuenta como que ya estaba en la caja.</p>
                   </div>
                   <BotonRestablecerAnchos onClick={lotesTabla.restablecerAnchos} personalizados={lotesTabla.personalizados} />
                 </div>
