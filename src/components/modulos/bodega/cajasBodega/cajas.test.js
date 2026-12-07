@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { productosDeCaja, moverElemento } from './cajas';
+import { productosDeCaja, moverElemento, lotesParaCorregir, enviosCorreccion } from './cajas';
 
 describe('productosDeCaja', () => {
   it('respeta el orden manual y deja al final los que no tienen, por nombre natural', () => {
@@ -41,5 +41,29 @@ describe('moverElemento', () => {
     expect(moverElemento(lista, 1, 1)).toBe(lista);
     expect(moverElemento(lista, 0, -1)).toBe(lista);
     expect(moverElemento(lista, 1, 2)).toBe(lista);
+  });
+});
+
+describe('corrección: lotes y envío', () => {
+  const reposiciones = [{
+    id: 'r1', fecha: 'f',
+    lineas: [{ productoId: 'a', nombre: 'A', lotes: [
+      { lote: 'L1', vencimiento: '2027-01-01', cantidad: 3, devuelto: 1 },
+      { lote: 'L2', vencimiento: null, cantidad: 2, devuelto: 2 },
+    ] }],
+  }];
+
+  it('lista solo los lotes con algo por devolver', () => {
+    const lotes = lotesParaCorregir(reposiciones);
+    expect(lotes).toHaveLength(1);
+    expect(lotes[0]).toMatchObject({ reposicionId: 'r1', clave: 'a|L1|2027-01-01', pendiente: 2, devuelto: 1 });
+  });
+
+  it('envía solo conteos cambiados y devoluciones = registrado − real', () => {
+    const lotes = lotesParaCorregir(reposiciones);
+    const inventario = { lineas: [{ productoId: 'a', contado: 0 }, { productoId: 'b', contado: 2 }] };
+    const r = enviosCorreccion({ inventario, conteos: { a: '5', b: '2' }, lotes, reales: { r1: { 'a|L1|2027-01-01': '0' } } });
+    expect(r).toEqual({ conteos: { a: 5 }, devoluciones: { r1: { 'a|L1|2027-01-01': 2 } }, hayCambios: true });
+    expect(enviosCorreccion({ inventario, conteos: { a: '0', b: '' }, lotes, reales: { r1: { 'a|L1|2027-01-01': '2' } } }).hayCambios).toBe(false);
   });
 });

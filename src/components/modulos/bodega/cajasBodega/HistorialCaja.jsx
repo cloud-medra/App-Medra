@@ -56,9 +56,9 @@ const HistorialCaja = ({ caja, accionesInventario, accionesReposicion }) => {
   return (
     <div className="flex flex-wrap gap-3">
       <Lista titulo="Inventarios" items={inventarios} vacio="Sin inventarios." onAbrir={(i) => setAbierto({ tipo: 'inventario', ...i })}
-        texto={(i) => `${formatoCantidad(i.resumen?.faltante)} u. faltantes`} />
+        texto={(i) => `${formatoCantidad(i.resumen?.faltante)} u. faltantes${i.correcciones ? ' · corregido' : ''}`} />
       <Lista titulo="Reposiciones" items={reposiciones} vacio="Sin reposiciones." onAbrir={(r) => setAbierto({ tipo: 'reposicion', ...r })}
-        texto={(r) => `${formatoCantidad(r.totalRepuesto)} u. repuestas · ${formatoCantidad(r.totalPendiente)} pendientes`} />
+        texto={(r) => `${formatoCantidad(r.totalRepuesto)} u. repuestas · ${formatoCantidad(r.totalPendiente)} pendientes${r.totalDevuelto ? ` · ${formatoCantidad(r.totalDevuelto)} devueltas` : ''}`} />
       {abierto?.tipo === 'inventario' && (
         <VentanaDetalle titulo={`Inventario · ${caja.nombre} · ${fechaHora(abierto.fecha)} · ${abierto.usuario?.nombre || ''}`} onCerrar={() => setAbierto(null)} pie={accionesInventario?.(abierto)}>
           <ResultadoInventario lineas={abierto.lineas || []} />

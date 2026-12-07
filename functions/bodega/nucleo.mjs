@@ -123,6 +123,9 @@ export const TIPOS_MOVIMIENTO = Object.freeze({
   AJUSTE_NEGATIVO: { etiqueta: 'Ajuste negativo', disponible: -1, transito: 0 },
   // Sale de la Bodega General hacia una caja (kit); no pasa por tránsito.
   REPOSICION_CAJA: { etiqueta: 'Reposición caja', disponible: -1, transito: 0 },
+  // Corrección de una reposición de caja: lo que no se repuso de verdad
+  // vuelve a la Bodega General, al mismo lote y con el valor con que salió.
+  RETORNO_CAJA: { etiqueta: 'Retorno desde caja', disponible: 1, transito: 0 },
   // Armado de Kits (functions/armadoKits): sale de la Bodega General hacia un
   // kit y vuelve al disponible al editarlo o eliminarlo.
   ASIGNACION_KIT: { etiqueta: 'Asignación a kit', disponible: -1, transito: 0 },
@@ -851,6 +854,114 @@ export const planReposicionCaja = (productos = {}, cantidades = {}, disponibles 
   return { errores: [...new Set(errores)], lineas };
 };
 
+// --- Corregir inventario y reposición de una caja ---
+//
+// Para cuando el inventario se registró mal (ej. se contó 0 y sí estaban) y
+// ya se repuso según ese error. En un solo paso:
+//   1) se corrige lo contado en el ÚLTIMO inventario de la caja (consumo y
+//      faltante se recalculan; la línea guarda `contadoOriginal`), y
+//   2) de las reposiciones posteriores a ese inventario se indica, lote por
+//      lote, cuánto se repuso de verdad: el resto vuelve a la Bodega General
+//      (mismo lote, con el valor con que salió: RETORNO_CAJA).
+// El stock actual de la caja se mueve en la diferencia:
+//   + (contado corregido − contado registrado) − Σ devuelto.
+
+// Clave de un lote dentro de una reposición (producto + lote + vencimiento):
+// la usan la pantalla y el servidor para identificar qué se devuelve.
+export const claveLoteReposicion = (productoId, lote, vencimiento) => `${productoId}|${lote || ''}|${vencimiento || ''}`;
+
+// Lo que aún se puede devolver de un lote repuesto (lo repuesto menos lo ya devuelto).
+export const pendienteDevolverLote = (l) => Math.max(0, (Number(l?.cantidad) || 0) - (Number(l?.devuelto) || 0));
+
+// Valor en pesos de `devolver` unidades de un lote que salió con `valor` por
+// `cantidad`, descontando devoluciones anteriores (`devueltoPrevio`,
+// `valorDevueltoPrevio`). Si se devuelve todo lo que queda, se lleva el
+// valor restante exacto (sin restos por redondeo).
+export const valorDevolucionLote = ({ cantidad, valor, devueltoPrevio = 0, valorDevueltoPrevio = 0, devolver }) => {
+  const unidadesRestantes = (Number(cantidad) || 0) - (Number(devueltoPrevio) || 0);
+  const valorRestante = Math.max(0, (Number(valor) || 0) - (Number(valorDevueltoPrevio) || 0));
+  if (devolver <= 0 || unidadesRestantes <= 0) return 0;
+  if (devolver >= unidadesRestantes) return valorRestante;
+  return Math.round((valorRestante * devolver) / unidadesRestantes);
+};
+
+// Plan de la corrección (lógica pura; la comparten pantalla y servidor).
+//   productos: caja.productos (stock actual vigente)
+//   inventario: último inventario { id, lineas } o null
+//   conteos: { [productoId]: contado corregido } (solo los que cambian; vacío si no se corrige el conteo)
+//   reposiciones: [{ id, lineas: [{ productoId, nombre, lotes: [{ lote, vencimiento, cantidad, devuelto }] }] }]
+//   devoluciones: { [reposicionId]: { [claveLoteReposicion]: n } }
+// -> { errores, lineasInventario, resumenInventario, cambiosConteo, devueltos, productos, totalDevuelto }
+export const planCorreccionCaja = ({ productos = {}, inventario = null, conteos = {}, reposiciones = [], devoluciones = {} } = {}) => {
+  const errores = [];
+  const delta = {};
+  const sumar = (id, n) => { delta[id] = (delta[id] || 0) + n; };
+
+  // 1) Conteo del último inventario.
+  const cambiosConteo = [];
+  const idsConteo = Object.keys(conteos || {}).filter((id) => conteos[id] !== undefined && conteos[id] !== null && conteos[id] !== '');
+  if (idsConteo.length && !inventario) errores.push('La caja no tiene un inventario que corregir.');
+  const lineasInventario = (inventario?.lineas || []).map((l) => {
+    if (!idsConteo.includes(l.productoId)) return l;
+    const nuevo = Number(conteos[l.productoId]);
+    if (!enteroNoNegativo(nuevo) || nuevo > MAX_STOCK_CAJA) { errores.push(`${l.nombre}: el contado corregido debe ser un número entero mayor o igual a cero.`); return l; }
+    const anterior = Number(l.contado) || 0;
+    if (nuevo === anterior) return l;
+    cambiosConteo.push({ productoId: l.productoId, nombre: l.nombre, antes: anterior, despues: nuevo });
+    sumar(l.productoId, nuevo - anterior);
+    return {
+      ...l, contado: nuevo, consumo: (Number(l.actualPrevio) || 0) - nuevo, faltante: Math.max(0, (Number(l.objetivo) || 0) - nuevo),
+      contadoOriginal: l.contadoOriginal ?? anterior,
+    };
+  });
+  idsConteo.forEach((id) => { if (inventario && !(inventario.lineas || []).some((l) => l.productoId === id)) errores.push('Un producto corregido no está en el inventario.'); });
+
+  // 2) Devoluciones por lote de las reposiciones.
+  const porId = new Map(reposiciones.map((r) => [r.id, r]));
+  const devueltos = [];
+  Object.entries(devoluciones || {}).forEach(([repoId, porLote]) => {
+    const repo = porId.get(repoId);
+    const pedidos = Object.entries(porLote || {}).filter(([, n]) => n !== undefined && n !== null && n !== '' && Number(n) !== 0);
+    if (!pedidos.length) return;
+    if (!repo) { errores.push('Una reposición ya no se puede corregir (hay un inventario posterior o no existe).'); return; }
+    const lotes = new Map();
+    (repo.lineas || []).forEach((l) => (l.lotes || []).forEach((lt) => lotes.set(claveLoteReposicion(l.productoId, lt.lote, lt.vencimiento), { linea: l, lote: lt })));
+    pedidos.forEach(([clave, bruto]) => {
+      const n = Number(bruto);
+      const item = lotes.get(clave);
+      if (!item) { errores.push('Un lote ya no está en la reposición.'); return; }
+      const maximo = pendienteDevolverLote(item.lote);
+      const etiqueta = `${item.linea.nombre}${item.lote.lote ? ` lote ${item.lote.lote}` : ''}`;
+      if (Number.isInteger(n) && n < 0) { errores.push(`${etiqueta}: lo repuesto real no puede superar lo registrado (${maximo}).`); return; }
+      if (!enteroNoNegativo(n)) { errores.push(`${etiqueta}: la cantidad a devolver debe ser un número entero.`); return; }
+      if (n > maximo) { errores.push(`${etiqueta}: no se puede devolver más de lo repuesto (${maximo}).`); return; }
+      devueltos.push({ reposicionId: repoId, clave, productoId: item.linea.productoId, nombre: item.linea.nombre, lote: item.lote.lote || null, vencimiento: item.lote.vencimiento || null, cantidad: n });
+      sumar(item.linea.productoId, -n);
+    });
+  });
+
+  // 3) Stock actual resultante de la caja.
+  const nuevosProductos = { ...productos };
+  Object.entries(delta).forEach(([id, d]) => {
+    const p = productos[id];
+    if (!p) { if (d) errores.push('Un producto ya no está en la caja.'); return; }
+    const actual = (Number(p.stockActual) || 0) + d;
+    if (actual < 0) errores.push(`${p.nombre}: la caja quedaría con stock negativo (${actual}). Revisa lo devuelto.`);
+    nuevosProductos[id] = { ...p, stockActual: Math.max(0, actual) };
+  });
+
+  if (!errores.length && !cambiosConteo.length && !devueltos.length) errores.push('No hay cambios que guardar.');
+  const resumenInventario = {
+    consumo: lineasInventario.reduce((n, l) => n + Math.max(0, Number(l.consumo) || 0), 0),
+    faltante: lineasInventario.reduce((n, l) => n + (Number(l.faltante) || 0), 0),
+    productosConFaltante: lineasInventario.filter((l) => l.faltante > 0).length,
+  };
+  return {
+    errores: [...new Set(errores)], lineasInventario, resumenInventario, cambiosConteo, devueltos,
+    productos: nuevosProductos, totalDevuelto: devueltos.reduce((n, d) => n + d.cantidad, 0),
+  };
+};
+
 // ---------------- Stock consignado ----------------
 //
 // Lo que cada empresa consignante dejó (lo que "debo tener") por producto +
@@ -907,7 +1018,7 @@ export const validarConsignacion = (datos = {}, productos = {}) => {
 // movimiento guarda `costoUnitario`, `valor`, `linea` y `periodoId`.
 // Cuadratura del periodo:
 //   saldo inicial + carga inicial + ingresos + retornos − consumo
-//   − salida a centros − salida a cajas ± ajustes = saldo final
+//   − salida a centros − salida a cajas + retorno desde cajas ± ajustes = saldo final
 
 export const LINEAS_PERIODO = Object.freeze({
   cargaInicial: { etiqueta: 'Carga inicial', signo: 1 },
@@ -916,6 +1027,7 @@ export const LINEAS_PERIODO = Object.freeze({
   consumo: { etiqueta: 'Consumo', signo: -1 },
   salidaCentros: { etiqueta: 'Salida a centros', signo: -1 },
   salidaCajas: { etiqueta: 'Salida a cajas', signo: -1 },
+  retornoCajas: { etiqueta: 'Retorno desde cajas', signo: 1 },
   salidaKits: { etiqueta: 'Salida a kits', signo: -1 },
   retornoKits: { etiqueta: 'Retorno desde kits', signo: 1 },
   reposicionCentros: { etiqueta: 'Reposición desde centros', signo: 1 },
@@ -933,6 +1045,7 @@ export const LINEA_DE_MOVIMIENTO = Object.freeze({
   ENTREGA: 'consumo',
   DEJADO_EN_CENTRO: 'salidaCentros',
   REPOSICION_CAJA: 'salidaCajas',
+  RETORNO_CAJA: 'retornoCajas',
   ASIGNACION_KIT: 'salidaKits',
   RETORNO_KIT: 'retornoKits',
   REPOSICION_KIT: 'reposicionCentros',
@@ -1030,6 +1143,9 @@ export const aplicarRetornoKit = entradaConValor(LINEA_DE_MOVIMIENTO.RETORNO_KIT
 // así el valor de la bodega se recupera y el neto del centro queda en 0. El
 // promedio se recalcula con ese valor (no cambia si coincide con el actual).
 export const aplicarReposicionKit = entradaConValor(LINEA_DE_MOVIMIENTO.REPOSICION_KIT);
+// Retorno desde una caja (RETORNO_CAJA, corrección de una reposición): vuelve
+// el valor exacto con que salieron esas unidades, igual que el retorno de kits.
+export const aplicarRetornoCaja = entradaConValor(LINEA_DE_MOVIMIENTO.RETORNO_CAJA);
 
 // Campos de costo que se guardan en el producto.
 export const camposCosto = (costo) => ({ costoPromedio: Number(costo.costoPromedio) || 0, valorStock: Number(costo.valorStock) || 0 });

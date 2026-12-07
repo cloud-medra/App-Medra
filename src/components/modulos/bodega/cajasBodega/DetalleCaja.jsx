@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Pencil, Copy, ClipboardCheck, History, PackagePlus, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Pencil, Copy, ClipboardCheck, History, PackagePlus, Undo2, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
 import { useGranularPermission } from '../../../../hooks/useGranularPermission';
 import { useColumnasPermitidas } from '../../../../hooks/useColumnasPermitidas';
 import { formatoCantidad } from '../shared/catalogosBodega';
@@ -9,6 +9,7 @@ import DuplicarCajaModal from './DuplicarCajaModal';
 import InventarioCajaModal from './InventarioCajaModal';
 import HistorialCaja from './HistorialCaja';
 import ReponerCajaModal from './ReponerCajaModal';
+import CorregirCajaModal from './CorregirCajaModal';
 import { productosDeCaja, cajaTrasInventario, moverElemento } from './cajas';
 import { BarraCompletitud, BotonesExportar } from './comunes';
 import { exportarContenidoCaja, exportarInventarioCaja, exportarReposicionCaja } from './exportarCajas';
@@ -44,6 +45,9 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
   const [inventariando, setInventariando] = useState(false);
   const [reponiendo, setReponiendo] = useState(null); // caja a reponer (la actual o la recién inventariada)
   const puedeReponer = hasPermission(PATH_VISTA, 'caja', 'btn_reponer');
+  // Corregir mueve el conteo y devuelve stock a la Bodega General: pide los dos permisos (igual que la Function).
+  const puedeCorregir = puedeReponer && hasPermission(PATH_VISTA, 'caja', 'btn_inventario');
+  const [corrigiendo, setCorrigiendo] = useState(false);
   const puedeExportar = hasPermission(PATH_VISTA, 'caja', 'btn_exportar');
   const { userData } = useUser() || {};
   const { showToast } = useToast();
@@ -106,6 +110,9 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
           )}
           {puedeReponer && caja.activa !== false && (
             <button type="button" onClick={() => setReponiendo(caja)} disabled={!caja.totalFaltante} title={caja.totalFaltante ? 'Reponer faltantes desde la Bodega General' : 'La caja está completa'} className="h-7 px-2 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-etiqueta flex items-center gap-1 disabled:opacity-40"><PackagePlus size={12} /> Reponer</button>
+          )}
+          {puedeCorregir && (caja.ultimoInventario || caja.ultimaReposicion) && (
+            <button type="button" onClick={() => setCorrigiendo(true)} title="Corregir el último inventario y devolver a la Bodega General lo que no se repuso" className="h-7 px-2 rounded border border-amber-500 text-amber-700 dark:text-amber-300 text-etiqueta flex items-center gap-1"><Undo2 size={12} /> Corregir</button>
           )}
           {puedeExportar && <BotonesExportar deshabilitado={!productos.length} exportar={exportarCon((f) => exportarContenidoCaja(caja, f))} />}
           <button type="button" onClick={() => setVerHistorial((v) => !v)} className={`h-7 px-2 rounded border text-etiqueta flex items-center gap-1 ${verHistorial ? 'border-[#2383C2] text-[#2383C2]' : 'border-gray-300 dark:border-gray-600'}`}><History size={12} /> Historial</button>
@@ -179,6 +186,7 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
           )}
         />
       )}
+      {corrigiendo && <CorregirCajaModal caja={caja} onCerrar={() => setCorrigiendo(false)} onHecho={cambio} />}
       {reponiendo && <ReponerCajaModal caja={reponiendo} onCerrar={() => setReponiendo(null)} onHecho={cambio} pie={botonesReposicion} />}
       {editando && <FormCajaModal caja={caja} onCerrar={() => setEditando(false)} onGuardada={() => { setEditando(false); onCambio(); }} />}
       {duplicando && <DuplicarCajaModal caja={caja} nombresOcupados={nombresOcupados} onCerrar={() => setDuplicando(false)} onDuplicada={(id) => { setDuplicando(false); onDuplicada(id); }} />}

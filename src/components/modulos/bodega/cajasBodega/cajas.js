@@ -1,4 +1,4 @@
-import { faltanteCaja, idsOrdenadosCaja } from '../../../../../functions/bodega/nucleo.mjs';
+import { faltanteCaja, idsOrdenadosCaja, claveLoteReposicion, pendienteDevolverLote } from '../../../../../functions/bodega/nucleo.mjs';
 
 // Productos de la caja en su orden manual (`orden`; los que no lo tienen,
 // al final por nombre natural), con su faltante. Lo usan el detalle, el
@@ -32,3 +32,34 @@ export const cajaTrasInventario = (caja, lineas = []) => ({
     return [id, l ? { ...p, stockActual: l.contado } : p];
   })),
 });
+
+// --- Corregir inventario y reposición (CorregirCajaModal) ---
+
+// Lotes de las reposiciones que aún se pueden devolver, en orden:
+// [{ reposicionId, fecha, clave, productoId, nombre, lote, vencimiento, cantidad, devuelto, pendiente }].
+export const lotesParaCorregir = (reposiciones = []) => reposiciones.flatMap((r) => (r.lineas || [])
+  .flatMap((l) => (l.lotes || []).map((lt) => ({
+    reposicionId: r.id, fecha: r.fecha, clave: claveLoteReposicion(l.productoId, lt.lote, lt.vencimiento),
+    productoId: l.productoId, nombre: l.nombre, lote: lt.lote || null, vencimiento: lt.vencimiento || null,
+    cantidad: Number(lt.cantidad) || 0, devuelto: Number(lt.devuelto) || 0, pendiente: pendienteDevolverLote(lt),
+  }))))
+  .filter((x) => x.pendiente > 0);
+
+// Lo que se envía a la Function a partir de lo escrito en la pantalla:
+//   conteos: solo los productos cuyo contado cambió (vacío = sin cambio);
+//   devoluciones: por lote, registrado − repuesto real (vacío = todo repuesto).
+// Los valores inválidos se envían igual para que planCorreccionCaja los informe.
+export const enviosCorreccion = ({ inventario, conteos = {}, lotes = [], reales = {} }) => {
+  const cambiados = Object.fromEntries((inventario?.lineas || [])
+    .filter((l) => conteos[l.productoId] !== undefined && String(conteos[l.productoId]).trim() !== '' && Number(conteos[l.productoId]) !== Number(l.contado))
+    .map((l) => [l.productoId, Number(conteos[l.productoId])]));
+  const devoluciones = {};
+  lotes.forEach((x) => {
+    const texto = reales[x.reposicionId]?.[x.clave];
+    if (texto === undefined || String(texto).trim() === '') return;
+    const devolver = x.pendiente - Number(texto);
+    if (devolver === 0) return;
+    devoluciones[x.reposicionId] = { ...devoluciones[x.reposicionId], [x.clave]: devolver };
+  });
+  return { conteos: cambiados, devoluciones, hayCambios: Object.keys(cambiados).length > 0 || Object.keys(devoluciones).length > 0 };
+};

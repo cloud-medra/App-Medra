@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validarCaja, validarOrdenCaja, nombreSugeridoCopia, productosDuplicados, validarDuplicadoCaja, MAX_NOMBRE_CAJA,idsOrdenadosCaja, compararNombreNatural, totalesCaja, faltanteCaja, resultadoInventarioCaja, repartirFEFO, planReposicionCaja, aplicarMovimiento } from './nucleo.mjs';
+import { validarCaja, validarOrdenCaja, nombreSugeridoCopia, productosDuplicados, validarDuplicadoCaja, MAX_NOMBRE_CAJA,idsOrdenadosCaja, compararNombreNatural, totalesCaja, faltanteCaja, resultadoInventarioCaja, repartirFEFO, planReposicionCaja, aplicarMovimiento, planCorreccionCaja, claveLoteReposicion, valorDevolucionLote, aplicarRetornoCaja, LINEAS_PERIODO, lineaDeMovimiento } from './nucleo.mjs';
 
 describe('cajas: validarCaja', () => {
   it('nombre obligatorio, objetivo entero >= 0 y sin productos repetidos', () => {
@@ -150,5 +150,74 @@ describe('cajas: duplicar', () => {
     expect(validarDuplicadoCaja({ cajaId: 'c1', nombre: '   ' }).errores[0]).toMatch(/obligatorio/);
     expect(validarDuplicadoCaja({ cajaId: 'c1', nombre: 'x'.repeat(MAX_NOMBRE_CAJA + 1) }).errores[0]).toMatch(/superar/);
     expect(validarDuplicadoCaja({ cajaId: ' c1 ', nombre: '  Caja   #2 ' })).toEqual({ errores: [], cajaId: 'c1', nombre: 'Caja #2' });
+  });
+});
+
+describe('cajas: corrección de inventario y reposición', () => {
+  const productos = {
+    a: { nombre: 'Fijador A', stockObjetivo: 5, stockActual: 5 },
+    b: { nombre: 'Fijador B', stockObjetivo: 2, stockActual: 2 },
+  };
+  // Se contó 0 de A (estaban los 5) y se repusieron 5 de dos lotes.
+  const inventario = {
+    id: 'inv1',
+    lineas: [
+      { productoId: 'a', nombre: 'Fijador A', objetivo: 5, actualPrevio: 5, contado: 0, consumo: 5, faltante: 5 },
+      { productoId: 'b', nombre: 'Fijador B', objetivo: 2, actualPrevio: 2, contado: 2, consumo: 0, faltante: 0 },
+    ],
+  };
+  const reposiciones = [{
+    id: 'r1',
+    lineas: [{ productoId: 'a', nombre: 'Fijador A', cantidad: 5, lotes: [
+      { lote: 'L1', vencimiento: '2027-01-01', cantidad: 3 },
+      { lote: 'L2', vencimiento: null, cantidad: 2 },
+    ] }],
+  }];
+  const k1 = claveLoteReposicion('a', 'L1', '2027-01-01');
+  const k2 = claveLoteReposicion('a', 'L2', null);
+
+  it('corrige el conteo y devuelve todo lo repuesto: la caja queda como estaba', () => {
+    const r = planCorreccionCaja({ productos, inventario, conteos: { a: 5 }, reposiciones, devoluciones: { r1: { [k1]: 3, [k2]: 2 } } });
+    expect(r.errores).toEqual([]);
+    expect(r.cambiosConteo).toEqual([{ productoId: 'a', nombre: 'Fijador A', antes: 0, despues: 5 }]);
+    expect(r.lineasInventario[0]).toMatchObject({ contado: 5, consumo: 0, faltante: 0, contadoOriginal: 0 });
+    expect(r.resumenInventario).toEqual({ consumo: 0, faltante: 0, productosConFaltante: 0 });
+    expect(r.totalDevuelto).toBe(5);
+    expect(r.productos.a.stockActual).toBe(5); // 5 + (5 − 0) − 5
+    expect(r.productos.b.stockActual).toBe(2);
+  });
+
+  it('devolución parcial sin corregir conteo; no más de lo repuesto ni stock negativo', () => {
+    const ok = planCorreccionCaja({ productos, reposiciones, devoluciones: { r1: { [k2]: 2 } } });
+    expect(ok.errores).toEqual([]);
+    expect(ok.productos.a.stockActual).toBe(3);
+    expect(planCorreccionCaja({ productos, reposiciones, devoluciones: { r1: { [k1]: 4 } } }).errores[0]).toMatch(/más de lo repuesto \(3\)/);
+    const yaDevuelto = [{ ...reposiciones[0], lineas: [{ ...reposiciones[0].lineas[0], lotes: [{ lote: 'L1', vencimiento: '2027-01-01', cantidad: 3, devuelto: 2 }] }] }];
+    expect(planCorreccionCaja({ productos, reposiciones: yaDevuelto, devoluciones: { r1: { [k1]: 2 } } }).errores[0]).toMatch(/\(1\)/);
+    const poco = { a: { ...productos.a, stockActual: 1 } };
+    expect(planCorreccionCaja({ productos: poco, reposiciones, devoluciones: { r1: { [k1]: 3 } } }).errores[0]).toMatch(/negativo/);
+  });
+
+  it('rechaza reposiciones no elegibles, lotes desconocidos y correcciones vacías', () => {
+    expect(planCorreccionCaja({ productos, reposiciones: [], devoluciones: { r1: { [k1]: 1 } } }).errores[0]).toMatch(/ya no se puede corregir/);
+    expect(planCorreccionCaja({ productos, reposiciones, devoluciones: { r1: { 'a|X|': 1 } } }).errores[0]).toMatch(/lote/);
+    expect(planCorreccionCaja({ productos, inventario, conteos: { a: 0 } }).errores[0]).toMatch(/No hay cambios/);
+    expect(planCorreccionCaja({ productos, conteos: { a: 1 } }).errores[0]).toMatch(/no tiene un inventario/);
+    expect(planCorreccionCaja({ productos, inventario, conteos: { a: -1 } }).errores[0]).toMatch(/entero/);
+  });
+
+  it('valor devuelto: proporcional y el último se lleva el resto exacto', () => {
+    expect(valorDevolucionLote({ cantidad: 3, valor: 1000, devolver: 1 })).toBe(333);
+    expect(valorDevolucionLote({ cantidad: 3, valor: 1000, devueltoPrevio: 1, valorDevueltoPrevio: 333, devolver: 2 })).toBe(667);
+    expect(valorDevolucionLote({ cantidad: 3, valor: 1000, devolver: 0 })).toBe(0);
+  });
+
+  it('el retorno desde cajas suma en la cuadratura y devuelve el valor exacto', () => {
+    expect(LINEAS_PERIODO.retornoCajas.signo).toBe(1);
+    expect(lineaDeMovimiento('RETORNO_CAJA')).toBe('retornoCajas');
+    expect(aplicarMovimiento({ disponible: 1, transito: 0 }, { tipo: 'RETORNO_CAJA', cantidad: 2 }).disponible).toBe(3);
+    const { costo, valorizado } = aplicarRetornoCaja({ costoPromedio: 100, valorStock: 100 }, { disponible: 1, transito: 0 }, { cantidad: 2, valor: 200, costoSalida: 100 });
+    expect(costo).toEqual({ costoPromedio: 100, valorStock: 300 });
+    expect(valorizado).toMatchObject({ linea: 'retornoCajas', valor: 200 });
   });
 });

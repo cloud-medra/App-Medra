@@ -33,6 +33,7 @@ const {
   ESTADOS_INVENTARIO, NO_CONTADOS, MAX_CONTEOS_POR_ENVIO, MAX_NOMBRE_INVENTARIO, diferenciaLinea, resumenInventario,
   aplicarConteo, idLote,
   validarCaja, validarOrdenCaja, idsOrdenadosCaja, validarDuplicadoCaja, productosDuplicados, totalesCaja, resultadoInventarioCaja, repartirFEFO, planReposicionCaja,
+  planCorreccionCaja, claveLoteReposicion, valorDevolucionLote, aplicarRetornoCaja,
   saldoDe, fotoSaldo, datosPropietario, movimientoDeAccion, DESDE, ACCIONES_SOBRE_TRANSITO, lotesPropios,
   validarConsignacion,
   costoDe, valorizarMovimiento, camposCosto, costoEnCentro, periodoVigente, MODULO_PERIODO, ESTADOS_PERIODO_ABIERTO, referenciaDeProducto,
@@ -1599,6 +1600,166 @@ const reponerCaja = async (db, uid, datos) => {
   return reponerCajaComo(db, datosPor(uid, perfil), datos);
 };
 
+// Corregir un inventario mal registrado y lo repuesto según ese error:
+// { cajaId, inventarioId, conteos: { [productoId]: contado corregido },
+//   devoluciones: { [reposicionId]: { [claveLoteReposicion]: n } } }.
+// Solo el ÚLTIMO inventario de la caja (inventarioId debe ser ese: si hubo
+// otro entre medio se rechaza) y solo las reposiciones posteriores a él (o
+// cualquiera si la caja nunca tuvo inventario). En UNA transacción:
+//   - reescribe las líneas corregidas del inventario (con contadoOriginal),
+//   - devuelve cada lote a la Bodega General con RETORNO_CAJA, al mismo lote
+//     y con el valor con que salió (leído de sus movimientos REPOSICION_CAJA),
+//   - marca lo devuelto en la reposición (por lote y por línea),
+//   - ajusta el stock actual de la caja (planCorreccionCaja) y deja log.
+const MAX_REPOSICIONES_CORRECCION = 10;
+const corregirCajaComo = (db, por, datos = {}) => {
+  const cajaId = String(datos.cajaId || '');
+  if (!cajaId) throw new HttpsError('invalid-argument', 'Falta la caja.');
+  const conteos = datos.conteos && typeof datos.conteos === 'object' ? datos.conteos : {};
+  const devoluciones = datos.devoluciones && typeof datos.devoluciones === 'object' ? datos.devoluciones : {};
+  const idsReposiciones = Object.keys(devoluciones).filter((id) => Object.values(devoluciones[id] || {}).some((n) => Number(n) > 0));
+  if (idsReposiciones.length > MAX_REPOSICIONES_CORRECCION) throw new HttpsError('invalid-argument', `Máximo ${MAX_REPOSICIONES_CORRECCION} reposiciones por corrección.`);
+  const inventarioId = datos.inventarioId ? String(datos.inventarioId) : null;
+
+  return db.runTransaction(async (t) => {
+    const ref = refCaja(db, cajaId);
+    const snapCaja = await t.get(ref);
+    if (!snapCaja.exists) throw new HttpsError('not-found', 'La caja ya no existe.');
+    const caja = snapCaja.data();
+    const ultimoId = caja.ultimoInventario?.id || null;
+    if ((inventarioId || null) !== ultimoId) throw new HttpsError('failed-precondition', 'La caja tiene un inventario más reciente. Cierra y vuelve a abrir la corrección.');
+    const refInv = ultimoId ? ref.collection('inventarios').doc(ultimoId) : null;
+    const [snapInv, snapEstado, periodoId, ...snapsRepo] = await Promise.all([
+      refInv ? t.get(refInv) : null,
+      t.get(refEstado(db)),
+      leerPeriodo(t, db),
+      ...idsReposiciones.map((id) => t.get(ref.collection('reposiciones').doc(id))),
+    ]);
+    const inventario = snapInv?.exists ? { id: snapInv.id, ...snapInv.data() } : null;
+    if (ultimoId && !inventario) throw new HttpsError('not-found', 'El último inventario de la caja ya no existe.');
+    const desde = inventario?.fecha?.toMillis?.() ?? null;
+    // Solo las reposiciones posteriores al último inventario se pueden corregir.
+    const reposiciones = snapsRepo
+      .filter((s) => s.exists && (desde === null || (s.data().fecha?.toMillis?.() ?? 0) >= desde))
+      .map((s) => ({ id: s.id, ...s.data() }));
+
+    const plan = planCorreccionCaja({ productos: caja.productos || {}, inventario, conteos, reposiciones, devoluciones });
+    exigirSinErrores(plan.errores);
+
+    // Lo devuelto: movimientos originales (lote y valor con que salió), lotes y productos.
+    const repoConDevolucion = [...new Set(plan.devueltos.map((d) => d.reposicionId))];
+    const snapsMovs = await Promise.all(repoConDevolucion.map((id) => t.get(db.collection(COL.movimientos).where('documentoRef.id', '==', id).limit(300))));
+    const salidas = new Map(); // `${repoId}#${clave}` -> movimiento REPOSICION_CAJA
+    snapsMovs.forEach((snap, i) => snap.docs.forEach((d) => {
+      const m = d.data();
+      if (m.tipo !== 'REPOSICION_CAJA' || m.cajaId !== cajaId) return;
+      salidas.set(`${repoConDevolucion[i]}#${claveLoteReposicion(m.productoId, m.lote, m.vencimiento)}`, m);
+    }));
+    const devueltos = plan.devueltos.map((d) => {
+      const salida = salidas.get(`${d.reposicionId}#${d.clave}`);
+      if (!salida) throw new HttpsError('failed-precondition', `${d.nombre}: no se encontró la salida original del lote para devolverlo.`);
+      return { ...d, salida };
+    });
+    const productoIds = [...new Set(devueltos.map((d) => d.productoId))];
+    const loteIds = [...new Set(devueltos.map((d) => d.salida.loteId))];
+    const [snapsProd, snapsLote] = await Promise.all([
+      Promise.all(productoIds.map((id) => t.get(db.collection(COL.productos).doc(id)))),
+      Promise.all(loteIds.map((id) => t.get(db.collection(COL.lotes).doc(id)))),
+    ]);
+    const productos = new Map();
+    snapsProd.forEach((s, i) => {
+      if (!s.exists) throw new HttpsError('not-found', 'Un producto ya no existe en el maestro.');
+      productos.set(productoIds[i], { id: productoIds[i], ...s.data() });
+    });
+    const lotesLeidos = new Map(snapsLote.map((s, i) => [loteIds[i], s.exists ? s.data() : null]));
+    if (devueltos.length) exigirSinInventario(snapEstado, [...productos.values()], 'devolver desde cajas');
+
+    // Retornos en memoria (mismo lote, valor con que salió).
+    const costos = costosDe(productos);
+    const saldoProducto = new Map([...productos].map(([id, p]) => [id, saldoDe(p)]));
+    const saldoLote = new Map();
+    const repoPorId = new Map(reposiciones.map((r) => [r.id, r]));
+    const retornos = devueltos.filter((d) => d.cantidad > 0).map((d) => {
+      const loteRepo = repoPorId.get(d.reposicionId).lineas
+        .find((l) => l.productoId === d.productoId).lotes
+        .find((lt) => claveLoteReposicion(d.productoId, lt.lote, lt.vencimiento) === d.clave);
+      const valor = valorDevolucionLote({
+        cantidad: d.salida.cantidad, valor: d.salida.valor,
+        devueltoPrevio: loteRepo.devuelto, valorDevueltoPrevio: loteRepo.valorDevuelto, devolver: d.cantidad,
+      });
+      const mov = { tipo: 'RETORNO_CAJA', cantidad: d.cantidad };
+      const antesProducto = saldoProducto.get(d.productoId);
+      const { costo, valorizado } = aplicarRetornoCaja(costos.get(d.productoId), antesProducto, { cantidad: d.cantidad, valor, costoSalida: d.salida.costoUnitario ?? null });
+      costos.set(d.productoId, costo);
+      const loteId = d.salida.loteId;
+      const sl = conErrorStock(() => aplicarMovimiento(saldoLote.get(loteId) || saldoDe(lotesLeidos.get(loteId)), mov));
+      const sp = conErrorStock(() => aplicarMovimiento(antesProducto, mov));
+      saldoLote.set(loteId, sl);
+      saldoProducto.set(d.productoId, sp);
+      loteRepo.devuelto = (Number(loteRepo.devuelto) || 0) + d.cantidad;
+      loteRepo.valorDevuelto = (Number(loteRepo.valorDevuelto) || 0) + valor;
+      return { d, loteId, sl, sp, valorizado: { periodoId, ...valorizado } };
+    });
+
+    // --- Escrituras
+    saldoLote.forEach((s, loteId) => {
+      const salida = devueltos.find((d) => d.salida.loteId === loteId).salida;
+      const base = lotesLeidos.get(loteId) || { productoId: salida.productoId, lote: salida.lote || null, vencimiento: salida.vencimiento || null, ...datosPropietario(null), creadoEn: ahora() };
+      t.set(db.collection(COL.lotes).doc(loteId), { ...base, ...s, soloCargaInicial: false, ultimoMovimiento: ahora(), ultimoMovimientoTipo: 'RETORNO_CAJA' });
+    });
+    const productosActualizados = productoIds.map((id) => {
+      const costo = camposCosto(costos.get(id));
+      t.update(db.collection(COL.productos).doc(id), { ...saldoProducto.get(id), ...costo, conMovimientos: true, actualizadoEn: ahora() });
+      return { id, ...saldoProducto.get(id), ...costo, conMovimientos: true };
+    });
+    const observacion = `Corrección reposición caja: ${caja.nombre}`;
+    retornos.forEach(({ d, loteId, sl, sp, valorizado }, orden) => {
+      const p = productos.get(d.productoId);
+      t.set(db.collection(COL.movimientos).doc(), {
+        tipo: 'RETORNO_CAJA', fecha: ahora(), orden, usuario: por,
+        productoId: p.id, productoNombre: p.nombre, codigoMaestro: p.codigoMaestro || '', categoriaId: p.categoriaId || null,
+        loteId, lote: d.salida.lote || null, vencimiento: d.salida.vencimiento || null, ...datosPropietario(null), cantidad: d.cantidad,
+        saldoLote: fotoSaldo(sl), saldoProducto: fotoSaldo(sp),
+        centroId: null, cajaId, documentoRef: { id: d.reposicionId, tipo: 'REPOSICION_CAJA', numero: caja.nombre, cajaId }, observacion,
+        ...valorizado,
+      });
+    });
+    repoConDevolucion.forEach((id) => {
+      const repo = repoPorId.get(id);
+      const lineas = repo.lineas.map((l) => ({ ...l, devuelto: (l.lotes || []).reduce((n, lt) => n + (Number(lt.devuelto) || 0), 0) }));
+      t.update(ref.collection('reposiciones').doc(id), {
+        lineas, totalDevuelto: lineas.reduce((n, l) => n + l.devuelto, 0),
+        ultimaCorreccion: { fecha: ahora(), usuario: por }, correcciones: FieldValue.increment(1),
+      });
+    });
+    if (plan.cambiosConteo.length) {
+      t.update(refInv, {
+        lineas: plan.lineasInventario, resumen: plan.resumenInventario,
+        ultimaCorreccion: { fecha: ahora(), usuario: por }, correcciones: FieldValue.increment(1),
+      });
+    }
+    t.update(ref, { ...conTotales(plan.productos), actualizadoPor: por, actualizadoEn: ahora() });
+    registrarLog(t, ref, 'CORRECCION', por, {
+      inventarioId: plan.cambiosConteo.length ? ultimoId : null,
+      conteos: plan.cambiosConteo,
+      devueltos: devueltos.map((d) => ({ reposicionId: d.reposicionId, productoId: d.productoId, nombre: d.nombre, lote: d.lote, vencimiento: d.vencimiento, cantidad: d.cantidad })),
+    });
+    return {
+      id: cajaId, cambiosConteo: plan.cambiosConteo, totalDevuelto: plan.totalDevuelto,
+      lineasInventario: plan.cambiosConteo.length ? plan.lineasInventario : null, productos: productosActualizados,
+    };
+  });
+};
+
+// Corregir mueve el conteo de la caja y devuelve stock a la Bodega General:
+// exige los dos permisos (hacer inventario y reponer).
+const corregirCaja = async (db, uid, datos) => {
+  const perfil = await perfilActivo(db, uid);
+  exigir(perfil, ACCIONES.inventariarCaja);
+  exigir(perfil, ACCIONES.reponerCaja);
+  return corregirCajaComo(db, datosPor(uid, perfil), datos);
+};
+
 // --- Stock consignado ----------------------------------------------------------
 //
 //   bodega_consignaciones/{empresaId} = { empresaId, empresaNombre, observacion,
@@ -1664,6 +1825,8 @@ module.exports = {
   guardarConsignacionComo,
   reponerCaja,
   reponerCajaComo,
+  corregirCaja,
+  corregirCajaComo,
   inventariarCaja,
   inventariarCajaComo,
   guardarCaja,

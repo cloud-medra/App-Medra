@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.4',
+    fecha: '2026-12-07',
+    cambios: [
+      'Bodega → Cajas: nuevo botón "Corregir" en el detalle de la caja. Permite cambiar lo contado en el último inventario y, en las reposiciones hechas después, indicar por lote cuánto se repuso de verdad: el resto vuelve a la Bodega General, al mismo lote.',
+    ],
+  },
+  {
     version: '1.0.3',
     fecha: '2026-12-01',
     cambios: [

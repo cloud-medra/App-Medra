@@ -336,6 +336,16 @@ export const reponerCaja = async (datos) => {
   return r;
 };
 
+// { cajaId, inventarioId, conteos: { [productoId]: contado }, devoluciones:
+// { [reposicionId]: { [claveLoteReposicion]: n } } } -> { id, cambiosConteo,
+// totalDevuelto, lineasInventario }. Corrige el último inventario y devuelve
+// a la Bodega General lo que no se repuso; refleja el nuevo disponible.
+export const corregirCaja = async (datos) => {
+  const r = await llamar('bodegaCorregirCaja')(datos);
+  reflejarProductos(r.productos);
+  return r;
+};
+
 // ---------------- Stock consignado ----------------
 
 // Consignaciones registradas (una por empresa).
