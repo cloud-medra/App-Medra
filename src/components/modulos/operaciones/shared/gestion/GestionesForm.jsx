@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Save, X, Info, Loader2, AlertCircle } from 'lucide-react';
 import EmpresaSelect from '../../implantes/gestionImplantes/components/EmpresaSelect';
+import CampoCx from './CampoCx';
 import EstadoBadge from '../estadoGestion/EstadoBadge';
 import { moduloGestion } from '../modulosGestion';
 import { buscarEmpresaPorDefecto } from './sugerenciasMaestro';
@@ -31,10 +32,14 @@ const GestionesForm = ({
   cancelarEdicion
 }) => {
   const config = moduloGestion(modulo);
+  const campoObservacion = config.conCx ? 'observacionAdicional' : 'observacion';
   const [errorFecha, setErrorFecha] = useState(false);
   const refId = useRef(null);
   const refNombre = useRef(null);
   const refFecha = useRef(null);
+  const refCx = useRef(null);
+  // CX escrita que no está en el listado: no se guarda hasta ingresarla o descartarla.
+  const cxPendiente = useRef('');
   const enfocar = (campo) => ({ gestionId: refId, nombre: refNombre, fecha: refFecha })[campo]?.current?.focus();
 
   const { datos: empresasCatalogo } = useCatalogo('empresas', { habilitado: Boolean(config.empresaPorDefecto) });
@@ -57,6 +62,10 @@ const GestionesForm = ({
     }
 
     setErrorFecha(false);
+    if (cxPendiente.current) {
+      refCx.current?.focus();
+      return;
+    }
     const resultado = await handleGuardar(e);
     if (resultado?.ok) {
       if (resultado.nueva) enfocar('nombre');
@@ -164,12 +173,27 @@ const GestionesForm = ({
             </select>
           </div>
 
+          {config.conCx && (
+            <div className="w-full sm:w-[220px]">
+              <label htmlFor="cx-formulario-gestion" className="block text-pequeno text-tinta-secundaria uppercase mb-0.5">CX</label>
+              <CampoCx
+                id="cx-formulario-gestion"
+                inputRef={refCx}
+                value={formData.observacion || ''}
+                onChange={cx => setFormData(prev => ({ ...prev, observacion: cx }))}
+                onPendiente={texto => { cxPendiente.current = texto; }}
+                className="w-full h-9 md:h-7 px-2 border border-gray-300 dark:border-gray-600 rounded text-subtitulo md:text-secundario outline-none focus:border-[#2383C2] bg-white dark:bg-gray-900 text-tinta-principal"
+              />
+            </div>
+          )}
+
           <div className="w-full sm:w-[220px]">
             <label className="block text-pequeno text-tinta-secundaria uppercase mb-0.5">Observación</label>
             <input
               type="text"
-              value={formData.observacion || ''}
-              onChange={e => setFormData({ ...formData, observacion: e.target.value.toUpperCase() })}
+              aria-label="Observación"
+              value={formData[campoObservacion] || ''}
+              onChange={e => setFormData({ ...formData, [campoObservacion]: e.target.value.toUpperCase() })}
               className="w-full h-9 md:h-7 px-2 border border-gray-300 dark:border-gray-600 rounded text-subtitulo md:text-secundario outline-none focus:border-[#2383C2] bg-white dark:bg-gray-900 text-tinta-principal"
               placeholder="Observación libre..."
             />

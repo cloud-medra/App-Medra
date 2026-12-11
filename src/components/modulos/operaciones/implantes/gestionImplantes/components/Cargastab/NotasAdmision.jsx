@@ -63,7 +63,8 @@ const Seccion = ({ titulo, texto, onCopiar }) => {
   );
 };
 
-const NotasAdmision = ({ descripcion, observacion, onCopiar, onEditar, verDescripcion = true, verObservacion = true }) => {
+// `conCx` (Implantes): `observacion` es la CX y `observacionAdicional`, la Observación.
+const NotasAdmision = ({ descripcion, observacion, observacionAdicional, conCx = false, onCopiar, onEditar, verDescripcion = true, verObservacion = true }) => {
   const [abierto, setAbierto] = useState(leerAbierto);
   if (!verDescripcion && !verObservacion) return null;
   const alternar = () => setAbierto((v) => { guardarAbierto(!v); return !v; });
@@ -88,7 +89,8 @@ const NotasAdmision = ({ descripcion, observacion, onCopiar, onEditar, verDescri
       {abierto && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 px-3 py-2.5 border-t border-slate-100 dark:border-gray-700/60">
           {verDescripcion && <Seccion titulo="Descripción / Nota Operatoria" texto={desc} onCopiar={onCopiar} />}
-          {verObservacion && <Seccion titulo="Texto Libre / Notas Adicionales" texto={obs} onCopiar={onCopiar} />}
+          {verObservacion && <Seccion titulo={conCx ? 'CX' : 'Texto Libre / Notas Adicionales'} texto={obs} onCopiar={onCopiar} />}
+          {verObservacion && conCx && <Seccion titulo="Observación" texto={textoUtil(observacionAdicional)} onCopiar={onCopiar} />}
         </div>
       )}
     </div>

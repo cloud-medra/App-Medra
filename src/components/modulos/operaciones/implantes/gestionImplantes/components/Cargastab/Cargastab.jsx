@@ -26,6 +26,7 @@ import { useGranularPermission } from '../../../../../../../hooks/useGranularPer
 import { CotizacionCard } from './CotizacionCard';
 import { construirItemContenidoPadDesdeFila } from './PadContenidoRow';
 import ContenidoPadRegistrado from './ContenidoPadRegistrado';
+import { useClaseFaltante } from './useClaseFaltante';
 import NotasAdmision from './NotasAdmision';
 import { construirItemLoteDesdeFila } from './loteAdicionalHelpers';
 import { formatearPesos } from '../../../../../../../utils/formatearMoneda';
@@ -75,6 +76,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
   const cotizaciones = bloqueActivo?.cotizaciones || [];
   const { showToast } = useToast();
   const solicitarPrecio = useSolicitarPrecio(MODULO_SOLICITUD.implantes);
+  const { avisarSiFaltaClase, elegirClase } = useClaseFaltante();
 
   // Códigos repetidos del ingreso normal en todo el bloque (cualquier
   // cotización): sus filas se marcan en rojo y se avisa al ingresarlos.
@@ -135,7 +137,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
   const { recargosActivos, cargandoRecargos } = useRecargosActivos();
   const {
     sugerencias, buscando, mostrarSug, setMostrarSug, containerRef, skipNext
-  } = useAutocompleteReferencia(nuevoItem.referencia);
+  } = useAutocompleteReferencia(nuevoItem.referencia, true, bloqueActivo?.empresa);
 
   const {
     sugerencias: sugerenciasContenido,
@@ -144,7 +146,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
     setMostrarSug: setMostrarSugContenido,
     containerRef: containerRefContenido,
     skipNext: skipNextContenido
-  } = useAutocompleteReferencia(draftContenido.referencia);
+  } = useAutocompleteReferencia(draftContenido.referencia, true, bloqueActivo?.empresa);
 
   const fibrasReferencia = useFibrasDeReferencia(nuevoItem.referencia, esFibra);
   const fibrasUsadas = useMemo(() => fibrasUsadasEnBloques(formData?.bloques), [formData?.bloques]);
@@ -216,6 +218,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
     skipNext.current = true;
     const esPadItem = esClasePad(item.clase);
     const esFibraItem = !esPadItem && esCodigoFibra(item);
+    avisarSiFaltaClase(item);
     setEsPad(esPadItem);
     setEsFibra(esFibraItem);
     setFibraElegida(null);
@@ -286,6 +289,7 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
 
   const handleDraftSeleccionarSugerencia = (item) => {
     skipNextContenido.current = true;
+    avisarSiFaltaClase(item);
     setDraftContenido(prev => ({
       ...prev,
       referencia: item.referencia || prev.referencia,
@@ -485,6 +489,8 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
     }
 
     if (existeReferenciaNormal(itemsBloque, nuevoItem.referencia)) avisarCodigoDuplicado(nuevoItem.referencia);
+    // Escrita sin elegirla del listado: no se avisó al seleccionarla.
+    if (!nuevoItem.empresaVinculada) avisarSiFaltaClase(nuevoItem);
     construirItemsDesdeFormulario().forEach(item => onAgregarItem(bloqueActivoIndex, item));
     limpiarFormularioNuevoItem();
     // Lista para la siguiente referencia (el formulario la deja vacía).
@@ -646,6 +652,8 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
       <NotasAdmision
         descripcion={formData?.descripcion}
         observacion={formData?.observacion}
+        observacionAdicional={formData?.observacionAdicional}
+        conCx
         onCopiar={handleCopiarTexto}
         onEditar={puedeEditarNotas ? onIrAInformacion : undefined}
         verDescripcion={verDescripcion}
@@ -989,6 +997,8 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
 
               {contenidoPad.length > 0 && (
                 <ContenidoPadRegistrado
+                  empresa={bloqueActivo.empresa}
+                  onSinClase={avisarSiFaltaClase}
                   filas={contenidoPad}
                   onActualizar={handleActualizarContenidoRegistrado}
                   onEliminar={handleEliminarContenidoRegistrado}
@@ -1208,6 +1218,13 @@ export const CargasTab = forwardRef(({ formData, bloqueActivoIndex, onAgregarIte
               referenciasDuplicadas={duplicadasBloque}
               hayReferenciaNormal={(referencia, excluirId) => existeReferenciaNormal(itemsBloque, referencia, excluirId)}
               onCodigoDuplicado={avisarCodigoDuplicado}
+              onSinClase={avisarSiFaltaClase}
+              onElegirClase={(it, clase) => elegirClase({
+                item: it,
+                clase,
+                items: cot.items || [],
+                editarItem: (itemId, campos) => onEditarItem(bloqueActivoIndex, cot.id, itemId, campos),
+              })}
               onSolicitarPrecio={(it) => solicitarPrecio(solicitudDesdeItemCargas(it))}
               onAgregarItem={(itemData) => onAgregarItem(bloqueActivoIndex, itemData)}
               onEliminarItem={(itemId) => onEliminarItem(bloqueActivoIndex, cot.id, itemId)}

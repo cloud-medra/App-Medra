@@ -286,6 +286,28 @@ export const maestrosComponentMaps = {
     },
   },
 
+  '/maestros/cxMaestros': {
+    label: 'Cirugías / CX (CxMaestros.jsx)',
+    sections: {
+      formulario_registro: {
+        label: 'Sección: Formulario de Registro',
+        elements: {
+          btn_registrar: { label: 'Acción: Botón Registrar' },
+          btn_actualizar: { label: 'Acción: Botón Actualizar' },
+        },
+      },
+      tabla_datos: {
+        label: 'Sección: Tabla de CX',
+        elements: {
+          col_registrador: { label: 'Columna: Registrado Por' },
+          col_fecha: { label: 'Columna: Fecha' },
+          action_editar: { label: 'Operación: Editar' },
+          action_eliminar: { label: 'Operación: Eliminar' },
+        },
+      },
+    },
+  },
+
   '/maestros/conveniosMaestros': {
     label: 'Registro de Convenios (ConveniosMaestros.jsx)',
     sections: {

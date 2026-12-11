@@ -54,7 +54,7 @@ export const existeGestionEnColeccion = async (detallesColRef) => {
 // Datos de la admisión que hereda el nuevo registro. Solo estos: cotizaciones,
 // cargas, estado, solicitud e imputación NO se copian (el bloque parte vacío).
 const CAMPOS_BASE = [
-  'gestionId', 'nombre', 'informe', 'observacion', 'centro',
+  'gestionId', 'nombre', 'informe', 'observacion', 'observacionAdicional', 'centro',
   'atributo', 'convenio', 'prevision', 'medico', 'descripcion'
 ];
 

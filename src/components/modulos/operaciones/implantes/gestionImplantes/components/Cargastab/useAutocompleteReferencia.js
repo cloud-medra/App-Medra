@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { cargarCatalogo, leerCatalogo, suscribirCatalogo } from '../../../../../../../stores/catalogosStore';
+import { codigosDeEmpresa } from './codigosDeEmpresa';
 
 // --- Caché en memoria compartida, mantenida en vivo con onSnapshot ---
 // Antes se cargaba una sola vez con getDocs() y quedaba "congelada": un
@@ -31,7 +32,8 @@ export const invalidarCacheCodigosMaestros = () => {};
 
 // `activo` (por defecto true): en false (CotizacionCard en modo lectura) no
 // se carga el catálogo de códigos.
-export const useAutocompleteReferencia = (referenciaTexto, activo = true) => {
+// `empresa`: la del bloque; solo se sugieren sus referencias (codigosDeEmpresa).
+export const useAutocompleteReferencia = (referenciaTexto, activo = true, empresa = '') => {
   const [sugerencias, setSugerencias] = useState([]);
   const [buscando, setBuscando] = useState(false);
   const [mostrarSug, setMostrarSug] = useState(false);
@@ -43,6 +45,8 @@ export const useAutocompleteReferencia = (referenciaTexto, activo = true) => {
   const portalRef = useRef(null);
   const skipNext = useRef(false);
   const ultimoTextoRef = useRef('');
+  const empresaRef = useRef(empresa);
+  useEffect(() => { empresaRef.current = empresa; }, [empresa]);
 
   useEffect(() => {
     if (activo) cargarCatalogo('codigos').catch(() => {});
@@ -67,7 +71,7 @@ export const useAutocompleteReferencia = (referenciaTexto, activo = true) => {
       return;
     }
     const upper = t.toUpperCase();
-    const coincidencias = obtenerCodigos().filter(item => {
+    const coincidencias = codigosDeEmpresa(obtenerCodigos(), empresaRef.current).filter(item => {
       if (!esCodigoActivo(item)) return false;
       const ref = (item.referencia || '').toUpperCase();
       const cod = (item.codigo || '').toUpperCase();

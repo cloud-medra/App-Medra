@@ -52,7 +52,8 @@ export const getInitialFormState = () => ({
   fecha: getFechaActualISO(),
   empresa: '',
   informe: 'PENDIENTE',
-  observacion: '',
+  observacion: '', // CX (ver functions/cx/nucleo.mjs)
+  observacionAdicional: '',
   lado: LADO_POR_DEFECTO,
   convenio: 'P',
   prevision: 'P',
@@ -132,6 +133,7 @@ const normalizarGestion = (formData) => {
     empresa: formData.empresa?.trim() || 'P',
     informe: formData.informe || 'PENDIENTE',
     observacion: formData.observacion?.trim() || '',
+    observacionAdicional: formData.observacionAdicional?.trim() || '',
     convenio: formData.convenio === 'Cargando...' ? 'P' : (formData.convenio || 'P'),
     prevision: formData.prevision === 'Cargando...' ? 'P' : (formData.prevision || 'P'),
     medico: formData.medico === 'Cargando...' ? 'P' : (formData.medico || 'P'),
@@ -859,6 +861,7 @@ export const useGestionesImplantesData = ({ admision, refPath, periodo } = {}) =
           // Lado (Bodymap): solo viene si se cambió en Información.
           ...(paciente.lado ? { lado: paciente.lado } : {}),
           observacion: (paciente.observacion || '').toString().trim(),
+          observacionAdicional: (paciente.observacionAdicional || '').toString().trim(),
           centro: paciente.centro || 'PABELLON',
           atributo: paciente.atributo || 'IMPLANTES',
           estado: registro.estado || 'AGENDADO',
@@ -1189,6 +1192,7 @@ export const useGestionesImplantesData = ({ admision, refPath, periodo } = {}) =
       empresa: i.empresa || '',
       informe: i.informe || 'PENDIENTE',
       observacion: i.observacion || '',
+      observacionAdicional: i.observacionAdicional || '',
       lado: i.lado || LADO_POR_DEFECTO,
       convenio: i.convenio || 'P',
       prevision: i.prevision || 'P',

@@ -44,10 +44,10 @@ export const construirItemContenidoPadDesdeFila = (fila, padPadreId, contexto) =
   periodoMes: contexto.periodoMes
 });
 
-export const PadContenidoRow = ({ fila, onChange, onRemove, puedeEliminar }) => {
+export const PadContenidoRow = ({ fila, onChange, onRemove, puedeEliminar, empresa, onSinClase }) => {
   const {
     sugerencias, buscando, mostrarSug, setMostrarSug, containerRef, skipNext
-  } = useAutocompleteReferencia(fila.referencia);
+  } = useAutocompleteReferencia(fila.referencia, true, empresa);
 
   const handleReferenciaChange = (value) => {
     onChange({ ...fila, referencia: value, codigo: '', descriptorAuto: '', detalle: '', clase: '', tipoVinculado: '', empresaVinculada: '' });
@@ -55,6 +55,7 @@ export const PadContenidoRow = ({ fila, onChange, onRemove, puedeEliminar }) => 
 
   const handleSeleccionar = (item) => {
     skipNext.current = true;
+    onSinClase?.(item);
     onChange({
       ...fila,
       referencia: item.referencia || fila.referencia,

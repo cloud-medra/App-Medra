@@ -36,6 +36,19 @@ const itemBase = (overrides) => ({
   ...overrides
 });
 
+describe('CotizacionCard — elegir clase', () => {
+  it('solo en las líneas sin clase, con las clases de Códigos', () => {
+    const onElegirClase = vi.fn();
+    const items = [itemBase({ id: 'a', referencia: 'SIN', clase: 'P' }), itemBase({ id: 'b', referencia: 'CON', clase: 'KIT' })];
+    render(<CotizacionCard cotizacion={{ id: 'c', numCotizacion: 'C', items }} bloqueEmpresa="ACME" recargosActivos={[]} defaultOpen onElegirClase={onElegirClase} />);
+    expect(screen.queryByLabelText('Elegir clase de CON')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Elegir clase de SIN'));
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['IMPLANTE', 'INSUMOS', 'PAD', 'KIT']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'IMPLANTE' }));
+    expect(onElegirClase.mock.calls[0]).toMatchObject([{ id: 'a' }, 'IMPLANTE']);
+  });
+});
+
 const construirCotizacion = () => ({
   id: 'cot_1',
   numCotizacion: 'COT-1',

@@ -41,6 +41,8 @@ import {
 } from './cargasHelpers';
 import { ManijaRedimension } from '../../../../../../ui/ManijaRedimension';
 import { useAutocompleteReferencia } from './useAutocompleteReferencia';
+import { BotonElegirClase } from './BotonElegirClase';
+import { faltaClase } from '../../../../../maestros/shared/codigos/clasesCodigo';
 import { PadContenidoRow, crearFilaContenidoPadVacia, construirItemContenidoPadDesdeFila } from './PadContenidoRow';
 import { formatearPesos } from '../../../../../../../utils/formatearMoneda';
 import ModalConfirmarCarga from '../../../../shared/ModalConfirmarCarga';
@@ -90,15 +92,15 @@ const COLUMNAS_ITEMS = [
   { key: 'lote', label: 'Lote', ancho: 60, min: 40 },
   { key: 'vencimiento', label: 'Vencimiento', ancho: 82, min: 40, px: 'px-2' },
   { key: 'estadoCarga', label: 'Estado Carga', ancho: 100, min: 60 },
-  { key: 'acciones', label: 'Acciones', ancho: 100, min: 85, align: 'center' }
+  { key: 'acciones', label: 'Acciones', ancho: 110, min: 85, align: 'center' }
 ];
 // Modo lectura (Reporte Info → detalle de la gestión): sin "Acciones".
 const COLUMNAS_LECTURA = COLUMNAS_ITEMS.filter(col => col.key !== 'acciones');
 
 // En el celular los botones de Acciones son más grandes (táctiles): la
 // columna parte más ancha para que no se recorten.
-// Acciones: hasta 4 íconos (contenido PAD, solicitar precio, editar, eliminar).
-const ANCHO_ACCIONES_CELULAR = 140;
+// Acciones: hasta 5 íconos (contenido PAD, elegir clase, solicitar precio, editar, eliminar).
+const ANCHO_ACCIONES_CELULAR = 165;
 const anchosItemsPorDefecto = () => {
   const anchos = COLUMNAS_ITEMS.reduce((acc, col) => ({ ...acc, [col.key]: col.ancho }), {});
   return esPantallaEscritorio() ? anchos : { ...anchos, acciones: ANCHO_ACCIONES_CELULAR };
@@ -170,6 +172,10 @@ export const CotizacionCard = ({
   // solo agrega la referencia a esa lista; no cambia la fila, así que no se
   // bloquea con la gestión ya imputada.
   onSolicitarPrecio,
+  // Referencias sin clase (vacía, P o N/A): `onSinClase(codigo)` avisa al
+  // ingresarlas y `onElegirClase(item, clase)` la completa (ícono en Acciones).
+  onSinClase,
+  onElegirClase,
   // Solo lectura de verdad (Reporte Info): sin acciones ni edición, el estado
   // de carga como etiqueta, el contenido de cada PAD plegable y la tabla con
   // encabezado fijo y scroll interno. No carga el catálogo de códigos.
@@ -223,7 +229,7 @@ export const CotizacionCard = ({
 
   const {
     sugerencias, buscando, mostrarSug, setMostrarSug, containerRef, portalRef, skipNext
-  } = useAutocompleteReferencia(editandoId ? borrador.referencia : '', !modoLectura);
+  } = useAutocompleteReferencia(editandoId ? borrador.referencia : '', !modoLectura, bloqueEmpresa);
 
   const items = cotizacion.items || [];
 
@@ -328,6 +334,7 @@ export const CotizacionCard = ({
       return;
     }
     setAvisoEdicion('');
+    onSinClase?.(sug);
     const forzarSinCosto = edicionEsContenidoPad || edicionEsLoteAdicional;
     setBorrador(prev => ({
       ...prev,
@@ -991,6 +998,13 @@ export const CotizacionCard = ({
                                   <PackagePlus size={13} />
                                 </button>
                               )}
+                              {onElegirClase && faltaClase(it.clase) && (
+                                <BotonElegirClase
+                                  referencia={it.referencia}
+                                  deshabilitado={soloLectura}
+                                  onElegir={(clase) => onElegirClase(it, clase)}
+                                />
+                              )}
                               {onSolicitarPrecio && puedeSolicitarPrecioCargas(it) && (
                                 <button
                                   type="button"
@@ -1054,6 +1068,8 @@ export const CotizacionCard = ({
                                       onChange={(nueva) => setFilasNuevoContenido(prev => prev.map((f, i) => i === idx ? nueva : f))}
                                       onRemove={() => setFilasNuevoContenido(prev => prev.filter((_, i) => i !== idx))}
                                       puedeEliminar={filasNuevoContenido.length > 1}
+                                      empresa={bloqueEmpresa}
+                                      onSinClase={onSinClase}
                                     />
                                   ))}
 

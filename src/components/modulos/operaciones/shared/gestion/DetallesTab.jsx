@@ -17,6 +17,7 @@ import { useColumnResize } from '../../../../../hooks/useColumnResize';
 import { useUser } from '../../../../../context/UserContext';
 import { TablaRedimensionable } from '../../../../ui/TablaRedimensionable';
 import { BotonRestablecerAnchos } from '../../../../ui/BotonRestablecerAnchos';
+import { moduloGestion } from '../modulosGestion';
 import { periodoImputacion } from '../periodoImputacion';
 
 // Columnas de la tabla de ítems (redimensionables, anchos recordados por
@@ -73,6 +74,7 @@ const claseFilaItem = (it) =>
 // Pestaña Detalles de Implantes y de Hemodinamia (`modulo`, ver modulosGestion.js).
 export const DetallesTab = ({ formData, ocPorItemBloques = [], modulo = 'implantes' }) => {
   const bloques = formData?.bloques || [];
+  const { conCx } = moduloGestion(modulo);
   const usuario = useUser()?.userData?.uid;
   const { anchos, handleResize, restablecerAnchos, personalizados } =
     useColumnResize(COLUMNAS, { clave: `${modulo}.detalle`, usuario });
@@ -165,8 +167,14 @@ export const DetallesTab = ({ formData, ocPorItemBloques = [], modulo = 'implant
           )}
           {formData?.observacion && formData.observacion !== 'P' && (
             <div className="flex flex-col gap-0.5 col-span-2 md:col-span-3 lg:col-span-4">
-              <span className="text-tinta-atenuada text-pequeno uppercase">Observación / Nota Libre</span>
+              <span className="text-tinta-atenuada text-pequeno uppercase">{conCx ? 'CX' : 'Observación / Nota Libre'}</span>
               <span className="text-tinta-principal">{formData.observacion}</span>
+            </div>
+          )}
+          {conCx && formData?.observacionAdicional && (
+            <div className="flex flex-col gap-0.5 col-span-2 md:col-span-3 lg:col-span-4">
+              <span className="text-tinta-atenuada text-pequeno uppercase">Observación</span>
+              <span className="text-tinta-principal">{formData.observacionAdicional}</span>
             </div>
           )}
         </div>

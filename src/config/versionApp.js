@@ -10,6 +10,17 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.8',
+    fecha: '2026-12-11',
+    cambios: [
+      'Implantes → Gestiones: el campo Observación ahora se llama CX y se elige de un listado; si la cirugía no existe, puedes ingresarla ahí mismo. Se agregó un nuevo campo Observación, opcional.',
+      'Maestros → Cirugías (CX): nuevo listado de cirugías.',
+      'Códigos: la CX de cada gestión de Implantes se agrega sola al campo CX de las referencias cargadas.',
+      'Implantes → Cargas: si una referencia no tiene clase, se avisa al ingresarla y puedes elegirla con el ícono de etiqueta en Acciones; también queda guardada en Códigos.',
+      'Implantes → Cargas: al buscar una referencia solo aparecen las de la empresa del registro.',
+    ],
+  },
+  {
     version: '1.0.7',
     fecha: '2026-12-11',
     cambios: [

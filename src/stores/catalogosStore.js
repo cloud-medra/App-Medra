@@ -41,6 +41,8 @@ export const CATALOGOS = {
   // Implantes y Hemodinamia (CampoMaestroAutocompletar).
   convenios: { coleccion: 'maestros_convenios', enVivo: false },
   previsiones: { coleccion: 'maestros_previsiones', enVivo: false },
+  // CX (cirugías) de las gestiones de Implantes (CampoCx y Maestros → Cirugías).
+  cx: { coleccion: 'maestros_cx', enVivo: false },
   // No es un maestro, pero se usa igual: notas del panel (Dashboard + Notas Admin).
   notas: { coleccion: 'administracion_notas', enVivo: false },
   // Bodega: maestro de productos (con sus totales de stock) y categorías /

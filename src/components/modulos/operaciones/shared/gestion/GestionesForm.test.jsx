@@ -5,6 +5,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 
 vi.mock('../../implantes/gestionImplantes/components/EmpresaSelect', () => ({ default: () => <div>empresa</div> }));
+// CampoCx tiene su propio test; aquí, un input que deja pendiente lo que se escribe.
+vi.mock('./CampoCx', () => ({
+  default: ({ inputRef, onPendiente }) => <input ref={inputRef} aria-label="CX" onChange={(e) => onPendiente(e.target.value)} />,
+}));
 vi.mock('../estadoGestion/EstadoBadge', () => ({ default: () => null }));
 
 const { default: GestionesForm } = await import('./GestionesForm.jsx');
@@ -45,6 +49,21 @@ describe('GestionesForm — cursor tras registrar', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Fecha')));
     expect(screen.getByText('Requerida')).toBeTruthy();
     expect(handleGuardar).not.toHaveBeenCalled();
+  });
+
+  it('CX que no está en el listado: no guarda y el cursor queda en CX', async () => {
+    const handleGuardar = vi.fn();
+    formulario({ handleGuardar });
+    fireEvent.change(screen.getByLabelText('CX'), { target: { value: 'NO EXISTE' } });
+    registrar();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('CX')));
+    expect(handleGuardar).not.toHaveBeenCalled();
+  });
+
+  it('CX solo en Implantes', () => {
+    formulario({ modulo: 'hemodinamia', handleGuardar: vi.fn() });
+    expect(screen.queryByLabelText('CX')).toBeNull();
+    expect(screen.getByLabelText('Observación')).toBeTruthy();
   });
 
   it('error que no es de un campo (ej. sin conexión): el cursor no se mueve a Nombre', async () => {

@@ -68,7 +68,12 @@ const COLUMNAS = [
   { key: 'acciones', label: 'Acciones', ancho: 120, min: 80, align: 'center' }
 ];
 
-const anchosPorDefecto = () => COLUMNAS.reduce((acc, col) => ({ ...acc, [col.key]: col.ancho }), {});
+// Implantes (`config.conCx`): `observacion` es la CX y la Observación va aparte.
+const COLUMNAS_CX = COLUMNAS.flatMap(col => (col.key === 'observacion'
+  ? [{ ...col, label: 'CX' }, { ...col, key: 'observacionAdicional' }]
+  : [col]));
+
+const anchosPorDefecto = () => COLUMNAS_CX.reduce((acc, col) => ({ ...acc, [col.key]: col.ancho }), {});
 const STICKY_KEYS = new Set(['estado', 'numero', 'id', 'nombre', 'fecha', 'empresa']);
 
 const ManijaRedimension = ({ colKey, anchoActual, anchoMin, onResize }) => {
@@ -136,6 +141,7 @@ export const GestionesTable = ({
   onCambiarFijarColumnas
 }) => {
   const config = moduloGestion(modulo);
+  const columnas = config.conCx ? COLUMNAS_CX : COLUMNAS;
   const [anchos, setAnchos] = useState(anchosPorDefecto);
 
   const handleResize = useCallback((colKey, nuevoAncho) => {
@@ -144,12 +150,12 @@ export const GestionesTable = ({
 
   const restablecerAnchos = () => setAnchos(anchosPorDefecto());
 
-  const anchoTotalTabla = COLUMNAS.reduce((suma, col) => suma + (anchos[col.key] || col.ancho), 0);
+  const anchoTotalTabla = columnas.reduce((suma, col) => suma + (anchos[col.key] || col.ancho), 0);
 
   const stickyOffsets = {};
   {
     let acumulado = 0;
-    COLUMNAS.forEach(col => {
+    columnas.forEach(col => {
       if (STICKY_KEYS.has(col.key)) {
         stickyOffsets[col.key] = acumulado;
         acumulado += (anchos[col.key] ?? col.ancho);
@@ -293,14 +299,14 @@ export const GestionesTable = ({
           style={{ tableLayout: 'fixed', width: anchoTotalTabla, minWidth: anchoTotalTabla }}
         >
           <colgroup>
-            {COLUMNAS.map(col => (
+            {columnas.map(col => (
               <col key={col.key} style={{ width: anchos[col.key] }} />
             ))}
           </colgroup>
   
           <thead className="bg-gray-100 dark:bg-gray-900 sticky top-0 z-10 select-none">
             <tr className="text-tinta-secundaria uppercase text-pequeno">
-              {COLUMNAS.map(col => (
+              {columnas.map(col => (
                 <th
                   key={col.key}
                   style={getStickyStyle(col.key)}
@@ -422,6 +428,7 @@ export const GestionesTable = ({
                   <td className={`${celdaBase} text-tinta-secundaria`} title={i.medico}>{i.medico || '-'}</td>
                   <td className={`${celdaBase} text-tinta-secundaria`} title={i.descripcion}>{i.descripcion || '-'}</td>
                   <td className={`${celdaBase} text-tinta-secundaria`} title={i.observacion}>{i.observacion || '-'}</td>
+                  {config.conCx && <td className={`${celdaBase} text-tinta-secundaria`} title={i.observacionAdicional}>{i.observacionAdicional || '-'}</td>}
                   <td className={`${celdaBase} text-tinta-secundaria`} title={i.registradoPor}>{i.registradoPor || 'N/A'}</td>
                   <td className="py-1 px-2 border-b border-gray-200 dark:border-gray-700 text-center overflow-hidden">
                     {/* En el celular no hay doble clic cómodo: el ojo abre el detalle. */}

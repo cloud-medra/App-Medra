@@ -172,11 +172,14 @@ const GestionesImplantesDetalleView = forwardRef(({
       // Lado (Bodymap): las gestiones anteriores no lo tienen = No especificado.
       lado: item?.lado || 'no_especificado',
       observacion: item?.observacion || item?.notaLibre || item?.notas || '',
+      observacionAdicional: item?.observacionAdicional || '',
       bloques: bloquesEmpresas
     };
   };
 
   const [formData, setFormData] = useState(construirEstadoInicial);
+  // CX escrita en Información que no está en el listado (ver CampoCx).
+  const cxPendienteRef = useRef('');
 
   // OC por ítem (Sincronizar OC): se leen del registro EN VIVO (listener de la
   // tabla), no de formData, para que una sincronización hecha con el detalle
@@ -395,6 +398,10 @@ const GestionesImplantesDetalleView = forwardRef(({
   // Devuelve { payload, formDataParaGuardar } o null si algo no es válido
   // (en ese caso ya se mostró el error en pantalla).
   const prepararGuardado = async () => {
+    if (cxPendienteRef.current) {
+      showToast(`La CX "${cxPendienteRef.current}" no existe en el listado: ingrésala o descártala antes de guardar.`, 'error', 6000);
+      return null;
+    }
 
     // Candado de bloqueo (bloque ya SOLICITADO/imputado, desbloqueado a
     // propósito para esta edición): antes de guardar, re-verificar que su
@@ -495,6 +502,7 @@ const GestionesImplantesDetalleView = forwardRef(({
         centro: formDataParaGuardar.centro,
         descripcion: formDataParaGuardar.descripcion,
         observacion: formDataParaGuardar.observacion,
+        observacionAdicional: formDataParaGuardar.observacionAdicional,
         // Lado de la admisión: solo si se cambió (va a todas sus gestiones).
         // Mismo criterio que el formulario de registro (utils/ladoAdmision.js).
         ...ladoAGuardar(formDataParaGuardar.lado, item?.lado)
@@ -762,6 +770,7 @@ const GestionesImplantesDetalleView = forwardRef(({
               handleBloqueChange={handleBloqueChange}
               bloqueActivoIndex={bloqueActivoIndex}
               erroresFecha={erroresFecha}
+              onCxPendiente={(texto) => { cxPendienteRef.current = texto; }}
             />
           )}
 

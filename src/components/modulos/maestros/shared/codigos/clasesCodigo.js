@@ -2,6 +2,9 @@
 // select de Clase (panel de edición y filtros de Códigos).
 export const CLASES_CODIGO = ['IMPLANTE', 'INSUMOS', 'PAD', 'KIT'];
 
+// Un código sin clase asignada: vacía, P (pendiente) o N/A.
+export const faltaClase = (clase) => ['', 'P', 'N/A'].includes(String(clase ?? '').trim().toUpperCase());
+
 // Colores del badge de clase (PadMaestros). IMPLANTE/IMPLANTES en morado,
 // KIT en ámbar y el resto (INSUMOS, vacías, etc.) en azul como hasta ahora.
 const BADGE_CLASE = {

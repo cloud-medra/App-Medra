@@ -15,6 +15,7 @@ import {
   Loader2
 } from 'lucide-react';
 import EmpresaSelect from '../EmpresaSelect';
+import CampoCx from '../../../../shared/gestion/CampoCx';
 import CampoMaestroAutocompletar from '../../../../shared/gestion/CampoMaestroAutocompletar';
 import CentroSelect from '../../../../../../ui/CentroSelect';
 import { verificarPeriodosBloque } from '../Cargastab/verificacionPeriodoBloque';
@@ -50,7 +51,8 @@ export const InformacionTab = forwardRef(({
   handleGeneralChange,
   handleBloqueChange,
   bloqueActivoIndex,
-  erroresFecha
+  erroresFecha,
+  onCxPendiente
 }, ref) => {
   // Candado de bloqueo: mismo criterio que Cargas (bloque activo SOLICITADO
   // = ya imputado). Se resetea al cambiar de bloque.
@@ -420,12 +422,24 @@ export const InformacionTab = forwardRef(({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-etiqueta text-tinta-secundaria">Texto Libre / Notas Adicionales</label>
-              <textarea
-                name="observacion"
-                rows={3}
+              <label htmlFor="cx-gestion" className="text-etiqueta text-tinta-secundaria">CX</label>
+              <CampoCx
+                id="cx-gestion"
                 value={formData.observacion}
-                onChange={(e) => handleGeneralChange({ target: { name: 'observacion', value: e.target.value.toUpperCase() } })}
+                onChange={(cx) => handleGeneralChange({ target: { name: 'observacion', value: cx } })}
+                onPendiente={onCxPendiente}
+                className="w-full h-9 md:h-7 px-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="observacion-gestion" className="text-etiqueta text-tinta-secundaria">Observación</label>
+              <textarea
+                id="observacion-gestion"
+                name="observacionAdicional"
+                rows={3}
+                value={formData.observacionAdicional || ''}
+                onChange={(e) => handleGeneralChange({ target: { name: 'observacionAdicional', value: e.target.value.toUpperCase() } })}
                 placeholder="Observaciones adicionales..."
                 className="p-2 text-subtitulo md:text-pequeno border border-slate-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 text-tinta-principal focus:ring-1 focus:ring-[#2383C2] outline-none resize-none"
               />

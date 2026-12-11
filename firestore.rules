@@ -742,6 +742,32 @@ service cloud.firestore {
         || tieneItem('hemodinamia', '/hemodinamia/codigosHemodinamia'));
     }
 
+    // Cargas de Implantes completa la clase de un código que no la tiene (vacía,
+    // P o N/A): solo ese campo, y queda en el historial del código. Se suma a la
+    // regla de arriba.
+    match /maestros_codigos/{codigoId} {
+      allow update: if estaActivo() && tienePermiso('implantes')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clase', 'modificadoPor'])
+        && resource.data.get('clase', '') in ['', 'P', 'N/A']
+        && request.resource.data.clase in ['IMPLANTE', 'INSUMOS', 'PAD', 'KIT'];
+      match /logs/{logId} {
+        allow create: if estaActivo() && tienePermiso('implantes');
+      }
+    }
+
+    // CX (cirugías): se agregan desde Maestros o desde el campo CX de Implantes →
+    // Gestiones; editar y eliminar, solo desde Maestros. Siempre en mayúsculas y
+    // sin comas (la coma separa las CX de un código, ver functions/cx).
+    match /maestros_cx/{cxId} {
+      allow read: if estaActivo();
+      allow create: if estaActivo()
+        && (esDev() || tienePermiso('maestros') || tienePermiso('implantes'))
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.matches('[^,]{2,80}')
+        && request.resource.data.nombre == request.resource.data.nombre.upper();
+      allow update, delete: if estaActivo() && (esDev() || tienePermiso('maestros'));
+    }
+
     // Registro de auditoría de cada importación masiva de precios
     // (Maestros → Actualización Precios). Inmutable una vez creado.
     match /maestros_codigos_importaciones_precios/{importacionId} {

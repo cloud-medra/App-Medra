@@ -94,6 +94,7 @@ import ConveniosMaestros from '../components/modulos/maestros/conveniosMaestros/
 import RecargosMaestros from '../components/modulos/maestros/recargosMaestros/RecargosMaestros';
 import CalculadorMaestros from '../components/modulos/maestros/calculadorMaestros/CalculadorMaestros';
 import CodigosMaestrosV2 from '../components/modulos/maestros/codigosMaestrosV2/CodigosMaestrosV2';
+import CxMaestros from '../components/modulos/maestros/cxMaestros/CxMaestros';
 import PadMaestros from '../components/modulos/maestros/padMaestros/PadMaestros';
 import CodigosBarra from '../components/modulos/maestros/codigosBarra/CodigosBarra';
 import ActualizacionPreciosMaestros from '../components/modulos/maestros/actualizacionPreciosMaestros/ActualizacionPreciosMaestros';
@@ -533,6 +534,7 @@ const Dashboard = () => {
     '/maestros/calculadorMaestros': <CalculadorMaestros />,
     // Misma pantalla en Maestros, Implantes y Hemodinamia; la key separa su estado.
     '/maestros/codigosMaestros': <CodigosMaestrosV2 key="maestros" />,
+    '/maestros/cxMaestros': <CxMaestros />,
     '/maestros/padMaestros': <PadMaestros />,
     '/maestros/codigosBarra': <CodigosBarra />,
     '/maestros/actualizacionPreciosMaestros': <ActualizacionPreciosMaestros />,

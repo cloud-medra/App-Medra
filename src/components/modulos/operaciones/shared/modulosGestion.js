@@ -23,6 +23,9 @@ export const MODULOS_GESTION = Object.freeze({
     placeholderNombre: 'Nombre del implante/paciente',
     // Campo "Lado" (Bodymap) en el formulario de registro.
     conLado: true,
+    // CX (del Maestro CX, guardada en `observacion`) y Observación aparte
+    // (`observacionAdicional`). Ver functions/cx/nucleo.mjs.
+    conCx: true,
     // Textos del drawer de Configuración (Exportar / Importación masiva).
     textoRegistros: 'implantes registrados',
     textoNuevosRegistros: 'nuevos implantes',

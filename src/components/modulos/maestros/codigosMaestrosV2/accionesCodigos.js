@@ -114,6 +114,13 @@ export const guardarRegistroCodigo = async ({ modo, registro, inicial, form, use
   return { guardado: true };
 };
 
+// Completa desde Cargas la clase de un código que no la tiene. Solo `clase` y
+// `modificadoPor`: es lo que las reglas permiten a quien no edita Códigos.
+export const completarClaseCodigo = async (id, clase, userData) => {
+  await updateDoc(doc(db, COL_CODIGOS, id), { clase, modificadoPor: nombreUsuario(userData) });
+  await registrarLogCodigo(id, 'EDICION', { clase }, userData);
+};
+
 export const eliminarRegistroCodigo = async (registro, userData) => {
   await registrarLogCodigo(registro.id, 'ELIMINACION', {
     codigo: registro.codigo || '',

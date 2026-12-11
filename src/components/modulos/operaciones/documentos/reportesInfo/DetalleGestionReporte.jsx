@@ -138,7 +138,7 @@ const DetalleGestionReporte = ({ admision, fila, onVolver, onAbrirEnGestiones })
           <Cifra etiqueta="Imputada" valor={resumen.imputada ? <span className="inline-flex items-center gap-1"><Lock size={12} /> Sí</span> : 'No'} clase={resumen.imputada ? 'text-emerald-800 dark:text-emerald-300' : 'text-tinta-secundaria'} />
         </div>
 
-        <NotasAdmision descripcion={datos.descripcion} observacion={datos.observacion} onCopiar={copiar} />
+        <NotasAdmision descripcion={datos.descripcion} observacion={datos.observacion} observacionAdicional={datos.observacionAdicional} conCx onCopiar={copiar} />
 
         {(datos.cotizaciones || []).length === 0 ? (
           <p className="text-secundario text-tinta-atenuada px-1">Esta gestión aún no tiene cotizaciones ni ítems.</p>
