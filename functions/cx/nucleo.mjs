@@ -37,7 +37,8 @@ const RELLENOS = new Set(['', 'P', '-', 'N/A']);
 // Agrega una CX al campo `cx` de un código ("LCA" + "MENISCECTOMIA" → "LCA, MENISCECTOMIA").
 // → el texto nuevo, o null si ya estaba.
 export const agregarCx = (actual, nombre) => {
-  const partes = String(actual ?? '').split(',').map(nombreCx).filter((p) => !RELLENOS.has(p));
+  // Lo escrito a mano antes también usa punto y coma: queda todo con coma.
+  const partes = String(actual ?? '').split(/[,;]/).map(nombreCx).filter((p) => !RELLENOS.has(p));
   if (partes.some((p) => mismaCx(p, nombre))) return null;
   return [...partes, nombreCx(nombre)].join(', ');
 };

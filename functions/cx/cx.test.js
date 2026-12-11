@@ -122,5 +122,7 @@ describe('nombres', () => {
     expect(agregarCx('P', 'LCA')).toBe('LCA');
     expect(agregarCx('lca,menisco', 'HOMBRO')).toBe('LCA, MENISCO, HOMBRO');
     expect(agregarCx('HOMBRO, lca', 'LCA')).toBeNull();
+    expect(agregarCx('LX HOMBRO; LCA', 'LCA')).toBeNull();
+    expect(agregarCx('LX HOMBRO; LCA', 'MENISCO')).toBe('LX HOMBRO, LCA, MENISCO');
   });
 });
