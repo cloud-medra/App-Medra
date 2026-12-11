@@ -39,7 +39,13 @@ const DetalleGestionConHeader = ({ fila, onVolver, useGestiones, DetalleView, ti
     }
   };
 
-  const itemActual = implantesHook.implantes.find(i => i.refPath === fila.refPath) || fila._raw;
+  // Guardar sin cerrar puede mover la gestión a otra ruta (p. ej. de 'P' a un
+  // ID real) y el listener deja de traerla: se conserva la última conocida
+  // para no desmontar el detalle.
+  const itemEnVivo = implantesHook.implantes.find(i => i.refPath === fila.refPath);
+  const [ultimoItem, setUltimoItem] = useState(null);
+  if (itemEnVivo && itemEnVivo !== ultimoItem) setUltimoItem(itemEnVivo);
+  const itemActual = itemEnVivo || fila._raw || ultimoItem;
   // Abierto solo con la ruta (p. ej. desde Reporte Info): se espera a que
   // el listener traiga la gestión.
   const esperando = !itemActual;
@@ -121,6 +127,7 @@ const DetalleGestionConHeader = ({ fila, onVolver, useGestiones, DetalleView, ti
         item={itemActual}
         todosLosRegistros={implantesHook.implantes}
         onGuardar={handleGuardarDetalle}
+        onGuardarSinCerrar={implantesHook.guardarDetalleSinCerrar}
         onAgregarEmpresaFecha={implantesHook.agregarEmpresaFechaDesdeDetalle}
         onCancelar={handleIntentarVolver}
         logsList={implantesHook.logsList}

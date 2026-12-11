@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { FileText, UploadCloud, Eye, Download, Loader2, AlertCircle, RefreshCw, FolderOpen, CheckCircle2, XCircle, HelpCircle, Copy, ChevronUp, Archive, Trash2 } from 'lucide-react';
+import { FileText, UploadCloud, Eye, Download, Loader2, AlertCircle, RefreshCw, FolderOpen, CheckCircle2, XCircle, HelpCircle, Save, Copy, ChevronUp, Archive, Trash2 } from 'lucide-react';
 import { doc } from 'firebase/firestore';
 import { db } from '../../../../../firebaseConfig';
 import { useToast } from '../../../../../context/ToastContext';
@@ -53,7 +53,10 @@ export const DocumentosTab = ({
   onRecargar,
   onDocumentosSubidos,
   onDocumentoEliminado,
-  refPathBloque
+  refPathBloque,
+  // (opcional) guarda la admisión sin cerrar el detalle: solo viene si el ID
+  // ya se escribió en Información pero aún no se guarda.
+  onGuardarAdmision
 }) => {
   const { showToast } = useToast();
   const { userData } = useUser();
@@ -80,6 +83,16 @@ export const DocumentosTab = ({
       ? { ...r, respaldable: false, motivo: `${r.motivo} Se envió al Respaldo de documentos.` }
       : r)),
   }));
+
+  const [guardandoAdmision, setGuardandoAdmision] = useState(false);
+  const handleGuardarAdmision = async () => {
+    setGuardandoAdmision(true);
+    try {
+      await onGuardarAdmision();
+    } finally {
+      setGuardandoAdmision(false);
+    }
+  };
 
   const sinAdmision = !idAdmision;
   const { lista = [], cargando, error: errorListado } = documentos || {};
@@ -260,7 +273,22 @@ export const DocumentosTab = ({
         {sinAdmision && (
           <div className="m-3 flex items-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg text-secundario text-amber-700 dark:text-amber-400">
             <AlertCircle size={14} className="shrink-0" />
-            Guarda primero el ID de admisión en Información para ver y subir documentos.
+            {onGuardarAdmision ? (
+              <>
+                <span className="flex-1 min-w-0">
+                  Para subir documentos, guarda la admisión <strong>#{gestionId}</strong>. Seguirás en esta pantalla.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGuardarAdmision}
+                  disabled={guardandoAdmision}
+                  className="h-9 md:h-7 px-2.5 shrink-0 inline-flex items-center gap-1.5 rounded bg-[#2383C2] hover:bg-[#1d6fa5] text-white text-pequeno disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  {guardandoAdmision ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                  Guardar y continuar
+                </button>
+              </>
+            ) : 'Ingresa y guarda primero el ID de admisión en Información para ver y subir documentos.'}
           </div>
         )}
 

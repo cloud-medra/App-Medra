@@ -45,6 +45,8 @@ const GestionesImplantesDetalleView = forwardRef(({
   item,
   todosLosRegistros = [],
   onGuardar,
+  // Guarda sin cerrar el detalle (pestaña Documentos con el ID sin guardar).
+  onGuardarSinCerrar,
   onAgregarEmpresaFecha,
   logsList = [],
   loadingLogs = false,
@@ -531,6 +533,42 @@ const GestionesImplantesDetalleView = forwardRef(({
     const preparado = await prepararGuardado();
     if (preparado) onGuardar(preparado.payload);
   };
+
+  // Bloques con el id/ruta final de cada registro guardado (el guardado pudo
+  // moverlos de ruta).
+  const aplicarRegistrosGuardados = (bloques, registros) => bloques.map((b, idx) => {
+    const reg = registros[idx];
+    if (!reg) return b;
+    registrosGuardadosRef.current.set(reg.id, reg);
+    // cotizaciones: las guardadas (las líneas de fibra nuevas ya traen su
+    // uso); si no, un segundo guardado volvería a registrarlas.
+    return { ...b, idOriginal: reg.id, refPath: reg.refPath, cotizaciones: reg.cotizaciones || b.cotizaciones };
+  });
+
+  // Todo lo que muestra el detalle quedó guardado: nueva foto inicial, sin
+  // "cambios sin guardar" falsos.
+  const marcarComoGuardado = (nuevoFormData) => {
+    snapshotInicialRef.current = JSON.stringify(nuevoFormData);
+    idsItemsOriginalesRef.current = nuevoFormData.bloques.map(b => (b.cotizaciones?.[0]?.items || []).map(it => ({
+      id: it.id,
+      periodoAnio: it.periodoAnio,
+      periodoMes: it.periodoMes
+    })));
+    setErroresFecha({});
+    setFormData(nuevoFormData);
+  };
+
+  // Documentos con el ID recién ingresado: guarda todo y sigue en el detalle,
+  // con la subida ya habilitada para ese ID.
+  const handleGuardarSinCerrar = async () => {
+    const preparado = await prepararGuardado();
+    if (!preparado) return;
+    const guardado = await onGuardarSinCerrar(preparado.payload);
+    if (!guardado?.ok) return; // el hook ya mostró el error
+    const base = preparado.formDataParaGuardar;
+    marcarComoGuardado({ ...base, bloques: aplicarRegistrosGuardados(base.bloques, guardado.registros) });
+  };
+
   // Alta rápida Empresa/Fecha (columna "Empresas / Fechas"). El registro se
   // crea al instante en Firestore; aquí solo se agrega la card y se marca como
   // ya guardada en la foto inicial, para no contarla como cambio pendiente.
@@ -576,14 +614,7 @@ const GestionesImplantesDetalleView = forwardRef(({
     // (el guardado pudo moverlos) y se agrega la nueva.
     let bloques = (preparado?.formDataParaGuardar || formData).bloques;
     if (guardado?.ok) {
-      bloques = bloques.map((b, idx) => {
-        const reg = guardado.registros[idx];
-        if (!reg) return b;
-        registrosGuardadosRef.current.set(reg.id, reg);
-        // cotizaciones: las guardadas (las líneas de fibra nuevas ya traen su
-        // uso); si no, un segundo guardado volvería a registrarlas.
-        return { ...b, idOriginal: reg.id, refPath: reg.refPath, cotizaciones: reg.cotizaciones || b.cotizaciones };
-      });
+      bloques = aplicarRegistrosGuardados(bloques, guardado.registros);
     }
     if (creado) {
       registrosGuardadosRef.current.set(creado.id, creado);
@@ -602,17 +633,7 @@ const GestionesImplantesDetalleView = forwardRef(({
       }];
     }
 
-    const nuevoFormData = { ...(preparado?.formDataParaGuardar || formData), bloques };
-    // Todo lo que muestra el detalle quedó guardado: nueva foto inicial, sin
-    // "cambios sin guardar" falsos.
-    snapshotInicialRef.current = JSON.stringify(nuevoFormData);
-    idsItemsOriginalesRef.current = bloques.map(b => (b.cotizaciones?.[0]?.items || []).map(it => ({
-      id: it.id,
-      periodoAnio: it.periodoAnio,
-      periodoMes: it.periodoMes
-    })));
-    setErroresFecha({});
-    setFormData(nuevoFormData);
+    marcarComoGuardado({ ...(preparado?.formDataParaGuardar || formData), bloques });
     if (creado) setBloqueActivoIndex(bloques.length - 1);
     return resultado;
   };
@@ -783,6 +804,11 @@ const GestionesImplantesDetalleView = forwardRef(({
               nombre={formData.nombre}
               handleCopiarTexto={handleCopiarTexto}
               refPathBloque={refPathBloqueActivo}
+              onGuardarAdmision={
+                onGuardarSinCerrar && !idAdmisionDocs && !esCodigoPendiente(formData.gestionId)
+                  ? handleGuardarSinCerrar
+                  : undefined
+              }
               {...docsAdmision}
             />
           )}

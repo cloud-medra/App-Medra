@@ -98,6 +98,7 @@ const GestionGestiones = ({ modulo, componentes, onAbrirZonasDiagnostico, apertu
     handleIdChange,
     handleGuardar,
     guardarDesdeDetalle,
+    guardarDetalleSinCerrar, // solo Implantes
     agregarEmpresaFechaDesdeDetalle,
     handleDelete,
     iniciarEdicion,
@@ -322,6 +323,7 @@ const GestionGestiones = ({ modulo, componentes, onAbrirZonasDiagnostico, apertu
           item={registroSeleccionado}
           todosLosRegistros={implantes}
           onGuardar={handleGuardarDetalle}
+          onGuardarSinCerrar={guardarDetalleSinCerrar}
           onAgregarEmpresaFecha={agregarEmpresaFechaDesdeDetalle}
           onCancelar={handleIntentarVolver}
           logsList={logsList}

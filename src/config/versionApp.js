@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.6',
+    fecha: '2026-12-11',
+    cambios: [
+      'Implantes → Gestiones: al ingresar el ID de una admisión pendiente (P), la pestaña Documentos muestra "Guardar y continuar", que guarda y deja subir los documentos sin salir del detalle.',
+    ],
+  },
+  {
     version: '1.0.5',
     fecha: '2026-12-07',
     cambios: [

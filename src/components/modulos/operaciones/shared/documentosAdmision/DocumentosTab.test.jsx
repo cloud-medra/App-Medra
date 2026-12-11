@@ -50,6 +50,33 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('DocumentosTab sin admisión guardada', () => {
+  const sinGuardar = (props) => (
+    <DocumentosTab idAdmision="" nombre="ANA" documentos={{ lista: [], cargando: false, error: null }} onRecargar={vi.fn()} onDocumentosSubidos={vi.fn()} {...props} />
+  );
+
+  it('con el ID escrito ofrece guardar y, ya guardado, habilita la subida', async () => {
+    const onGuardarAdmision = vi.fn(async () => {});
+    const { rerender } = render(sinGuardar({ gestionId: '100', onGuardarAdmision }));
+    expect(screen.queryByTestId('zona-subida')).not.toBeInTheDocument();
+
+    const boton = screen.getByRole('button', { name: /Guardar y continuar/ });
+    fireEvent.click(boton);
+    expect(onGuardarAdmision).toHaveBeenCalledTimes(1);
+    expect(boton).toBeDisabled();
+    await waitFor(() => expect(boton).toBeEnabled());
+
+    rerender(sinGuardar({ gestionId: '100', idAdmision: '100' }));
+    expect(screen.getByTestId('zona-subida')).toBeInTheDocument();
+  });
+
+  it('sin ID escrito solo pide ingresarlo', () => {
+    render(sinGuardar({ gestionId: 'P' }));
+    expect(screen.getByText(/Ingresa y guarda primero el ID/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Guardar y continuar/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('DocumentosTab', () => {
   it('muestra encabezado con total y agrupa por tipo con su cantidad', () => {
     renderTab({ lista: LISTA, cargando: false, error: null });
