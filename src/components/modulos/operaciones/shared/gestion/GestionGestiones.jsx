@@ -98,7 +98,7 @@ const GestionGestiones = ({ modulo, componentes, onAbrirZonasDiagnostico, apertu
     handleIdChange,
     handleGuardar,
     guardarDesdeDetalle,
-    guardarDetalleSinCerrar, // solo Implantes
+    guardarDetalleSinCerrar,
     agregarEmpresaFechaDesdeDetalle,
     handleDelete,
     iniciarEdicion,

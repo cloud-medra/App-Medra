@@ -487,6 +487,24 @@ export const useGestionesHemodinamiaData = ({ admision, refPath, periodo } = {})
     return null;
   };
 
+  // Guarda el detalle sin cerrarlo (pestaña Documentos, cuando la admisión
+  // aún no tiene su ID guardado). Misma revisión de duplicados que el alta
+  // rápida; devuelve lo mismo que guardarDesdeDetalle.
+  const guardarDetalleSinCerrar = async (payload) => {
+    try {
+      const conflicto = await buscarConflictoDeRuta(payload);
+      if (conflicto) {
+        showToast(conflicto, 'error');
+        return { ok: false, error: conflicto };
+      }
+    } catch (error) {
+      console.error('Error al revisar duplicados:', error);
+      showToast('Error al guardar: ' + error.message, 'error');
+      return { ok: false, error: error.message };
+    }
+    return guardarDesdeDetalle(payload);
+  };
+
   // Alta rápida Empresa/Fecha desde el detalle. Solo cambian fecha y empresa;
   // cotizaciones/cargas/imputación no se copian: el bloque parte pendiente,
   // igual que desde el formulario.
@@ -1118,6 +1136,7 @@ export const useGestionesHemodinamiaData = ({ admision, refPath, periodo } = {})
     handleIdChange,
     handleGuardar,
     guardarDesdeDetalle,
+    guardarDetalleSinCerrar,
     agregarEmpresaFechaDesdeDetalle,
     handleDelete,
     iniciarEdicion,
