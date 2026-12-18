@@ -4,6 +4,7 @@ import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import logoMedraClaro from '../assets/logo/medra-logo-claro.svg';
 import logoMedraOscuro from '../assets/logo/medra-logo-oscuro.svg';
+import { GorroNavidad, GuirnaldaLuces, SaludoNavidad } from '../components/navidad/Navidad';
 import { obtenerNombreMostrar } from '../utils/nombreMostrar';
 import {
   LogOut, Calendar, UserCircle, ChevronRight, ArrowLeft, FileText,
@@ -755,7 +756,10 @@ const Dashboard = () => {
           aria-label="Ir al inicio"
           className="flex items-center gap-1.5 flex-shrink-0 select-none cursor-pointer rounded-lg px-1 py-1 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2383C2]/60"
         >
-          <img src={oscuro ? logoMedraOscuro : logoMedraClaro} alt="" className="h-7 w-auto" />
+          <span className="relative">
+            <img src={oscuro ? logoMedraOscuro : logoMedraClaro} alt="" className="h-7 w-auto" />
+            <GorroNavidad className="navidad-gorro absolute -top-3.5 -left-2.5 w-6 h-5" />
+          </span>
           <span aria-hidden="true" className="hidden sm:inline text-titulo-seccion text-tinta-secundaria">ERP</span>
         </button>
 
@@ -927,6 +931,7 @@ const Dashboard = () => {
           )}
         </div>
         </div>
+        <GuirnaldaLuces />
       </header>
 
       <div className="relative flex flex-1 min-h-0">
@@ -1043,6 +1048,11 @@ const Dashboard = () => {
           )}
 
         </nav>
+
+        {/* SALUDO DE TEMPORADA (solo en Navidad) */}
+        <div className="mx-2 mt-2 flex-shrink-0 empty:hidden">
+          <SaludoNavidad colapsado={colapsado} />
+        </div>
 
         {/* PERÍODO ABIERTO (arriba del pie, separado de él) */}
         <div className="mx-2 mt-2 flex-shrink-0">

@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.9',
+    fecha: '2026-12-18',
+    cambios: [
+      '¡Felices fiestas! Hasta el 6 de enero la app luce decoración navideña: luces en el encabezado, un saludo en el menú lateral y nieve en la pantalla de inicio de sesión.',
+    ],
+  },
+  {
     version: '1.0.8',
     fecha: '2026-12-11',
     cambios: [

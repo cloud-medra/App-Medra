@@ -150,3 +150,77 @@
 @utility font-num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Navidad (components/navidad/Navidad.jsx): guirnalda de luces del header,
+   copos de nieve y gorro. Solo transform y opacity; sin movimiento si el
+   usuario pide reducirlo. */
+.navidad-guirnalda {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 14px;
+  z-index: 1;
+}
+.navidad-ampolleta {
+  width: 6px;
+  height: 9px;
+  margin-top: 3px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: var(--luz);
+  box-shadow: 0 0 6px 1px var(--luz);
+  animation: navidad-parpadeo 1.8s ease-in-out infinite;
+}
+.navidad-ampolleta::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 3px;
+  margin: -3px auto 0;
+  background: #455a64;
+  border-radius: 1px;
+}
+@keyframes navidad-parpadeo {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.navidad-copo {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 4px rgb(255 255 255 / 0.6);
+  animation-name: navidad-caida;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.navidad-nieve-suave .navidad-copo {
+  background: rgb(148 163 184 / 0.7);
+  box-shadow: none;
+}
+@keyframes navidad-caida {
+  /* `top` en % del contenedor: caen igual en la tarjeta del sidebar y en el
+     panel del login. Son pocos copos. */
+  from { top: -10px; transform: translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  to { top: 105%; transform: translateX(var(--deriva, 0)); opacity: 0.2; }
+}
+.navidad-gorro {
+  animation: navidad-balanceo 3s ease-in-out infinite;
+  transform-origin: 20% 90%;
+}
+@keyframes navidad-balanceo {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navidad-ampolleta,
+  .navidad-gorro { animation: none; }
+  .navidad-copo { display: none; }
+}
+/* Variante colgada del borde superior (tarjeta del login). */
+.navidad-guirnalda.navidad-guirnalda-arriba {
+  top: 0;
+  bottom: auto;
+  z-index: 20;
+}
