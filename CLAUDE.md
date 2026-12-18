@@ -35,6 +35,7 @@
 
 Anotados el 05-11-2026. Al cumplirse, hacerlos en modo solo lectura salvo aprobación, avisar el resultado y quitarlos de aquí.
 
+- **Desplegar `bodegaInventariarCaja`, `bodegaReponerCaja` y `bodegaCorregirCaja`** (anotado el 18-12-2026): fallaron dos veces por la cuota de CPU al desplegar Stock por área. Siguen con su versión anterior, que hace lo mismo (el cambio fue interno: comparten código con las áreas). Desplegarlas en horario de poco uso.
 - **Después del próximo cierre de período** (lo hace el usuario): revisar que `estadisticasCierre` y `bodegaPeriodo` se hayan aplicado (estadísticas definitivas y foto en `bodega_periodos`), sin errores en los registros. Será su primera ejecución con los reintentos y la lectura del cierre actual.
 - **Cuando entren Laura y Juan:** comprobar su primer ingreso: `passwordChanged` en `true`, `passwordCambiadaEl` con fecha y `passwordUpdatedAt` de Firebase Auth movido a esa misma hora. Hasta entonces sigue activa la contraseña inicial que recibieron al crear la cuenta.
 - **Al terminar la observación de la cuota de CPU (entre el 19-11-2026 y el 03-12-2026):** revisar los rechazos por capacidad en los registros y decidir si se retoma el plan de arranque (cargar en `functions/index.js` solo el módulo de cada Function según `FUNCTION_TARGET`, probando primero con una sola Function; beneficio estimado de 1 a 2 s por arranque en frío). Mover Functions a otra región quedó descartado por ahora.
