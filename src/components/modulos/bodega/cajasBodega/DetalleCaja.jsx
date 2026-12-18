@@ -15,14 +15,13 @@ import { BarraCompletitud, BotonesExportar } from './comunes';
 import { exportarContenidoCaja, exportarInventarioCaja, exportarReposicionCaja } from './exportarCajas';
 import { useUser } from '../../../../context/UserContext';
 import { useToast } from '../../../../context/ToastContext';
-import { mensajeError, ordenarCaja } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
+import { useDestino } from './destinos';
 import { useCatalogo } from '../../../../hooks/useCatalogo';
 import { referenciaProducto } from '../shared/documentos/lineasDocumento';
 import { BotonRestablecerAnchos } from '../../../ui/BotonRestablecerAnchos';
 import { TablaBodega, FilaBodega, FilaAnchoCompleto } from '../shared/TablaBodega';
 import { TD_BODEGA as TD, useAnchosTablaBodega } from '../shared/anchosTablaBodega';
-
-const PATH_VISTA = '/bodega/cajasBodega';
 
 const COLUMNAS = [
   { key: 'producto', label: 'Producto', fija: true, ancho: 280, min: 120 },
@@ -33,10 +32,15 @@ const COLUMNAS = [
 ];
 
 // Contenido de una caja (objetivo, actual, faltante) con sus acciones.
-const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados }) => {
+// También es el detalle de un área (destino en contexto: destinos.js);
+// `accionesExtra(caja)` agrega botones propios (el área: Revisar cobros).
+const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados, accionesExtra = null, extrasFormulario = null }) => {
+  const destino = useDestino();
+  const PATH_VISTA = destino.path;
+  const tx = destino.texto;
   const { hasPermission } = useGranularPermission();
   const { columnasVisibles } = useColumnasPermitidas(PATH_VISTA, 'caja', COLUMNAS);
-  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(columnasVisibles, 'bodega.caja');
+  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(columnasVisibles, destino.prefijoAnchos);
   // La caja guarda nombre y código; la referencia sale del maestro en memoria.
   const { datos: maestro } = useCatalogo('bodegaProductos');
   const porId = useMemo(() => Object.fromEntries(maestro.map((p) => [p.id, p])), [maestro]);
@@ -56,8 +60,8 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
   const exportarCon = (fn) => async (formato) => {
     try { await fn(formato); } catch (e) { showToast(mensajeError(e, 'No se pudo exportar.'), 'error'); }
   };
-  const botonesInventario = (inv) => puedeExportar && <BotonesExportar alto="h-9" exportar={exportarCon((f) => exportarInventarioCaja(caja, conUsuario(inv), f))} />;
-  const botonesReposicion = (rep) => puedeExportar && <BotonesExportar alto="h-9" exportar={exportarCon((f) => exportarReposicionCaja(caja, conUsuario(rep), f))} />;
+  const botonesInventario = (inv) => puedeExportar && <BotonesExportar alto="h-9" exportar={exportarCon((f) => exportarInventarioCaja(caja, conUsuario(inv), f, tx))} />;
+  const botonesReposicion = (rep) => puedeExportar && <BotonesExportar alto="h-9" exportar={exportarCon((f) => exportarReposicionCaja(caja, conUsuario(rep), f, tx))} />;
   const [verHistorial, setVerHistorial] = useState(false);
   const [versionHistorial, setVersionHistorial] = useState(0);
   const cambio = () => { onCambio(); setVersionHistorial((v) => v + 1); };
@@ -84,7 +88,7 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
     setOptimista({ caja, ids });
     setOrdenando(true);
     try {
-      await ordenarCaja({ cajaId: caja.id, orden: ids });
+      await destino.api.ordenar({ [destino.campoId]: caja.id, orden: ids });
     } catch (e) {
       setOptimista(null);
       setOrdenando(false);
@@ -99,7 +103,7 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onVolver} className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1"><ArrowLeft size={12} /> Cajas</button>
+        <button type="button" onClick={onVolver} className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1"><ArrowLeft size={12} /> {tx('Cajas')}</button>
         <h3 className="text-subtitulo text-tinta-principal">{caja.nombre}</h3>
         {caja.activa === false && <span className="px-1.5 rounded bg-gray-200 dark:bg-gray-700 text-pequeno">INACTIVA</span>}
         <BarraCompletitud valor={caja.completitud} />
@@ -109,16 +113,17 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
             <button type="button" onClick={() => setInventariando(true)} className="h-7 px-2 rounded bg-[#2383C2] text-white text-etiqueta flex items-center gap-1"><ClipboardCheck size={12} /> Hacer inventario</button>
           )}
           {puedeReponer && caja.activa !== false && (
-            <button type="button" onClick={() => setReponiendo(caja)} disabled={!caja.totalFaltante} title={caja.totalFaltante ? 'Reponer faltantes desde la Bodega General' : 'La caja está completa'} className="h-7 px-2 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-etiqueta flex items-center gap-1 disabled:opacity-40"><PackagePlus size={12} /> Reponer</button>
+            <button type="button" onClick={() => setReponiendo(caja)} disabled={!caja.totalFaltante} title={caja.totalFaltante ? 'Reponer faltantes desde la Bodega General' : tx('La caja está completa')} className="h-7 px-2 rounded border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-etiqueta flex items-center gap-1 disabled:opacity-40"><PackagePlus size={12} /> Reponer</button>
           )}
           {puedeCorregir && (caja.ultimoInventario || caja.ultimaReposicion) && (
             <button type="button" onClick={() => setCorrigiendo(true)} title="Corregir el último inventario y devolver a la Bodega General lo que no se repuso" className="h-7 px-2 rounded border border-amber-500 text-amber-700 dark:text-amber-300 text-etiqueta flex items-center gap-1"><Undo2 size={12} /> Corregir</button>
           )}
-          {puedeExportar && <BotonesExportar deshabilitado={!productos.length} exportar={exportarCon((f) => exportarContenidoCaja(caja, f))} />}
+          {puedeExportar && <BotonesExportar deshabilitado={!productos.length} exportar={exportarCon((f) => exportarContenidoCaja(caja, f, tx))} />}
           <button type="button" onClick={() => setVerHistorial((v) => !v)} className={`h-7 px-2 rounded border text-etiqueta flex items-center gap-1 ${verHistorial ? 'border-[#2383C2] text-[#2383C2]' : 'border-gray-300 dark:border-gray-600'}`}><History size={12} /> Historial</button>
+          {accionesExtra?.(caja)}
           {hasPermission(PATH_VISTA, 'cajas', 'btn_guardar') && (
             <>
-              <button type="button" onClick={() => setDuplicando(true)} title="Crear otra caja con los mismos productos, stock objetivo y orden" className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1"><Copy size={12} /> Duplicar</button>
+              {destino.permiteDuplicar && <button type="button" onClick={() => setDuplicando(true)} title="Crear otra caja con los mismos productos, stock objetivo y orden" className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1"><Copy size={12} /> Duplicar</button>}
               <button type="button" onClick={() => setEditando(true)} className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1"><Pencil size={12} /> Editar</button>
             </>
           )}
@@ -130,7 +135,7 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
       <div className="flex justify-end"><BotonRestablecerAnchos onClick={restablecerAnchos} personalizados={personalizados} /></div>
       <div className="border border-gray-200 dark:border-gray-700 rounded overflow-auto">
         <TablaBodega columnas={columnasVisibles} anchos={anchos} onResize={handleResize}>
-          {productos.length === 0 && <FilaAnchoCompleto columnas={columnasVisibles}>La caja no tiene productos. Usa “Editar” para agregarlos.</FilaAnchoCompleto>}
+          {productos.length === 0 && <FilaAnchoCompleto columnas={columnasVisibles}>{tx('La caja no tiene productos.')} Usa “Editar” para agregarlos.</FilaAnchoCompleto>}
           {productos.map((p, i) => {
             const referencia = referenciaProducto(porId[p.productoId]);
             // Arrastre nativo de HTML5 (como Orden de módulos); en celular,
@@ -188,7 +193,7 @@ const DetalleCaja = ({ caja, onVolver, onCambio, onDuplicada, nombresOcupados })
       )}
       {corrigiendo && <CorregirCajaModal caja={caja} onCerrar={() => setCorrigiendo(false)} onHecho={cambio} />}
       {reponiendo && <ReponerCajaModal caja={reponiendo} onCerrar={() => setReponiendo(null)} onHecho={cambio} pie={botonesReposicion} />}
-      {editando && <FormCajaModal caja={caja} onCerrar={() => setEditando(false)} onGuardada={() => { setEditando(false); onCambio(); }} />}
+      {editando && <FormCajaModal caja={caja} extras={extrasFormulario} onCerrar={() => setEditando(false)} onGuardada={() => { setEditando(false); onCambio(); }} />}
       {duplicando && <DuplicarCajaModal caja={caja} nombresOcupados={nombresOcupados} onCerrar={() => setDuplicando(false)} onDuplicada={(id) => { setDuplicando(false); onDuplicada(id); }} />}
     </div>
   );

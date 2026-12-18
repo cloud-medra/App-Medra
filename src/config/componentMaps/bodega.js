@@ -252,6 +252,31 @@ export const bodegaComponentMaps = {
     },
   },
 
+  // Stock por área: mismas pantallas que Cajas (secciones con el mismo nombre,
+  // functions/bodega/nucleo.mjs ACCIONES.xxxArea) más Revisar cobros.
+  '/bodega/areasBodega': {
+    label: 'Stock por área con stock objetivo (AreasBodega.jsx)',
+    sections: {
+      cajas: {
+        label: 'Sección: Listado y mantenedor de áreas',
+        elements: {
+          btn_guardar: { label: 'Acción: Crear, editar o desactivar áreas y sus productos / stock objetivo / centro de Implantes, y ordenar sus productos' },
+          ...columnas([['productos', 'Productos'], ['completitud', '% completitud'], ['faltante', 'Unidades faltantes'], ['ultimoInventario', 'Último inventario']]),
+        },
+      },
+      caja: {
+        label: 'Sección: Contenido del área, inventario, reposición, historial y revisión de cobros',
+        elements: {
+          btn_inventario: { label: 'Acción: Hacer inventario del área' },
+          btn_reponer: { label: 'Acción: Reponer desde la Bodega General (descuenta stock)' },
+          btn_exportar: { label: 'Acción: Exportar a Excel/PDF (contenido, inventario, reposición)' },
+          btn_revisar_cobros: { label: 'Acción: Revisar cobros (compara el consumo con las gestiones de Implantes; requiere poder leer Implantes)' },
+          ...columnas([['referencia', 'Referencia'], ['objetivo', 'Stock objetivo'], ['actual', 'Stock actual'], ['faltante', 'Faltante']]),
+        },
+      },
+    },
+  },
+
   '/bodega/consignacionesBodega': {
     label: 'Stock consignado por empresa (ConsignacionesBodega.jsx)',
     sections: {

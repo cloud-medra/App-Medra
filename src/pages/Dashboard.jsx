@@ -117,6 +117,7 @@ import EgresoBodega from '../components/modulos/bodega/egresoBodega/EgresoBodega
 import TransitoBodega from '../components/modulos/bodega/transitoBodega/TransitoBodega';
 import CentrosBodega from '../components/modulos/bodega/centrosBodega/CentrosBodega';
 import CajasBodega from '../components/modulos/bodega/cajasBodega/CajasBodega';
+import AreasBodega from '../components/modulos/bodega/areasBodega/AreasBodega';
 import Flexibles from '../components/modulos/armadoKits/flexibles/Flexibles';
 import ConfiguracionFlexibles from '../components/modulos/armadoKits/configuracionFlexibles/ConfiguracionFlexibles';
 import ExportarDatos from '../components/modulos/exportacion/exportarDatos/ExportarDatos';
@@ -558,6 +559,7 @@ const Dashboard = () => {
     '/bodega/transitoBodega': <TransitoBodega />,
     '/bodega/centrosBodega': <CentrosBodega />,
     '/bodega/cajasBodega': <CajasBodega />,
+    '/bodega/areasBodega': <AreasBodega />,
     '/bodega/consignacionesBodega': <ConsignacionesBodega />,
     '/bodega/consumoBodega': <ConsumoBodega />,
     '/bodega/inventarioBodega': <InventarioBodega />,

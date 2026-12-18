@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useToast } from '../../../../context/ToastContext';
-import { leerHistorialCaja, mensajeError } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
+import { useDestino } from './destinos';
 import { formatoCantidad } from '../shared/catalogosBodega';
 import { fechaHora } from '../shared/transito/transitos';
 import ResultadoInventario from './ResultadoInventario';
@@ -40,6 +41,7 @@ const Lista = ({ titulo, items, vacio, texto, onAbrir }) => (
 // Historial de la caja: últimos inventarios y reposiciones (se lee solo al
 // abrirlo; el padre lo remonta con `key` para releerlo). `acciones…` agrega botones (exportar) al detalle de cada uno.
 const HistorialCaja = ({ caja, accionesInventario, accionesReposicion }) => {
+  const destino = useDestino();
   const { showToast } = useToast();
   const [inventarios, setInventarios] = useState(null);
   const [reposiciones, setReposiciones] = useState(null);
@@ -47,11 +49,11 @@ const HistorialCaja = ({ caja, accionesInventario, accionesReposicion }) => {
 
   useEffect(() => {
     let vigente = true;
-    Promise.all([leerHistorialCaja(caja.id, 'inventarios'), leerHistorialCaja(caja.id, 'reposiciones')])
+    Promise.all([destino.api.historial(caja.id, 'inventarios'), destino.api.historial(caja.id, 'reposiciones')])
       .then(([inv, rep]) => { if (vigente) { setInventarios(inv); setReposiciones(rep); } })
       .catch((e) => { if (vigente) { setInventarios([]); setReposiciones([]); showToast(mensajeError(e, 'No se pudo leer el historial.'), 'error'); } });
     return () => { vigente = false; };
-  }, [caja.id, showToast]);
+  }, [caja.id, showToast, destino]);
 
   return (
     <div className="flex flex-wrap gap-3">

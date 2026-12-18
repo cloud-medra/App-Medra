@@ -13,6 +13,9 @@ const aplicarCampos = (actual, cambios) => {
   return resultado;
 };
 
+// Campo con ruta de puntos ('documentoRef.id'), como en las consultas de Firestore.
+const leerCampo = (dato, campo) => String(campo).split('.').reduce((v, k) => v?.[k], dato);
+
 export const crearDb = (inicial = {}) => {
   const datos = new Map(Object.entries(inicial).map(([k, v]) => [k, structuredClone(v)]));
   const versiones = new Map();
@@ -32,7 +35,7 @@ export const crearDb = (inicial = {}) => {
     limit: (n) => consulta(nombre, filtros, n),
     rutas: () => [...datos.keys()]
       .filter((r) => r.startsWith(`${nombre}/`) && !r.slice(nombre.length + 1).includes('/'))
-      .filter((r) => filtros.every(({ campo, op, valor }) => (op === 'in' ? valor.includes(datos.get(r)[campo]) : datos.get(r)[campo] === valor)))
+      .filter((r) => filtros.every(({ campo, op, valor }) => (op === 'in' ? valor.includes(leerCampo(datos.get(r), campo)) : leerCampo(datos.get(r), campo) === valor)))
       .slice(0, tope),
   });
   function col(nombre) {

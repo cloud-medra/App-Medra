@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { X, PackagePlus } from 'lucide-react';
 import { useCatalogo } from '../../../../hooks/useCatalogo';
 import { planReposicionCaja } from '../../../../../functions/bodega/nucleo.mjs';
-import { reponerCaja, mensajeError } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
+import { useDestino } from './destinos';
 import { formatoCantidad } from '../shared/catalogosBodega';
 import DetalleReposicion from './DetalleReposicion';
 import { productosDeCaja } from './cajas';
@@ -26,6 +27,8 @@ const COLUMNAS = [
 // salen en orden FEFO, igual que las salidas. `pie` recibe la reposición
 // guardada para agregar acciones (exportar).
 const ReponerCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
+  const destino = useDestino();
+  const tx = destino.texto;
   const { datos: maestro } = useCatalogo('bodegaProductos');
   const disponibles = useMemo(() => Object.fromEntries(maestro.map((p) => [p.id, Number(p.disponible) || 0])), [maestro]);
   const conFaltante = useMemo(() => productosDeCaja(caja).filter((p) => p.faltante > 0), [caja]);
@@ -33,16 +36,16 @@ const ReponerCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
-  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(COLUMNAS, 'bodega.modal.reponerCaja');
+  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(COLUMNAS, destino.clave === 'caja' ? 'bodega.modal.reponerCaja' : 'bodega.modal.reponerArea');
   const referenciaDe = useReferenciaDe();
 
   const confirmar = async () => {
     const { errores } = planReposicionCaja(caja.productos, cantidades, disponibles);
-    if (errores.length) { setError(errores.join(' ')); return; }
+    if (errores.length) { setError(errores.map(tx).join(' ')); return; }
     setGuardando(true);
     setError('');
     try {
-      const r = await reponerCaja({ cajaId: caja.id, cantidades: Object.fromEntries(Object.entries(cantidades).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)])) });
+      const r = await destino.api.reponer({ [destino.campoId]: caja.id, cantidades: Object.fromEntries(Object.entries(cantidades).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, Number(v)])) });
       setResultado({ ...r, fecha: new Date() });
       onHecho();
     } catch (e) {
@@ -53,7 +56,7 @@ const ReponerCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="Reponer caja">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={tx('Reponer caja')}>
       <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 text-normal">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-start justify-between">
           <h3 className="text-subtitulo flex items-center gap-1.5"><PackagePlus size={15} /> {resultado ? 'Reposición registrada' : 'Reponer desde la Bodega General'} · {caja.nombre}</h3>
@@ -66,7 +69,7 @@ const ReponerCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
               <DetalleReposicion lineas={resultado.lineas} />
             </>
           ) : conFaltante.length === 0 ? (
-            <p className="text-tinta-secundaria italic">La caja está completa: no hay nada que reponer.</p>
+            <p className="text-tinta-secundaria italic">{tx('La caja está completa: no hay nada que reponer.')}</p>
           ) : (
             <div className="flex flex-col gap-1">
               <div className="flex justify-end"><BotonRestablecerAnchos onClick={restablecerAnchos} personalizados={personalizados} /></div>

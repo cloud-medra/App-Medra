@@ -346,6 +346,47 @@ export const corregirCaja = async (datos) => {
   return r;
 };
 
+// ---------------- Stock por área ----------------
+// Mismo modelo y flujo que las cajas (colección bodega_areas, Functions
+// bodegaXxxArea). Las lecturas son las mismas, sobre otra colección.
+
+export const leerAreas = async () => {
+  const snap = await getDocs(query(collection(db, COL.areas), limit(500)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+};
+
+export const leerArea = async (areaId) => {
+  const snap = await getDoc(doc(db, COL.areas, areaId));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+};
+
+export const leerHistorialArea = async (areaId, tipo, maximo = 30) => {
+  const snap = await getDocs(query(collection(db, COL.areas, areaId, tipo), orderBy('fecha', 'desc'), limit(maximo)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+};
+
+// Historial entre dos fechas (Revisar cobros): inventarios o reposiciones
+// del área con fecha >= desde (Date), más recientes primero.
+export const leerHistorialAreaDesde = async (areaId, tipo, desde, maximo = 100) => {
+  const snap = await getDocs(query(collection(db, COL.areas, areaId, tipo), where('fecha', '>=', desde), orderBy('fecha', 'desc'), limit(maximo)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+};
+
+export const guardarArea = (datos) => llamar('bodegaGuardarArea')(datos);
+export const ordenarArea = (datos) => llamar('bodegaOrdenarArea')(datos);
+export const inventariarArea = (datos) => llamar('bodegaInventariarArea')(datos);
+export const reponerArea = async (datos) => {
+  const r = await llamar('bodegaReponerArea')(datos);
+  reflejarProductos(r.productos);
+  return r;
+};
+export const corregirArea = async (datos) => {
+  const r = await llamar('bodegaCorregirArea')(datos);
+  reflejarProductos(r.productos);
+  return r;
+};
+
 // ---------------- Stock consignado ----------------
 
 // Consignaciones registradas (una por empresa).

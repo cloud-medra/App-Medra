@@ -142,6 +142,7 @@ export const CODIGOS_ITEMS = Object.freeze({
   '/bodega/consumoBodega': 'BODCSM',
   '/bodega/inventarioBodega': 'BODFIS',
   '/bodega/cajasBodega': 'BODCAJ',
+  '/bodega/areasBodega': 'BODARE',
   '/bodega/consignacionesBodega': 'BODCNS',
   '/bodega/catalogosBodega': 'BODCAT',
   // Armado de Kits

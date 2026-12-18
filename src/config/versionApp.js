@@ -10,6 +10,15 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.10',
+    fecha: '2026-12-18',
+    cambios: [
+      'Bodega → Stock por área (nuevo): registra lo que dejas en un área (por ejemplo, agujas de cada medida) con su stock objetivo, inventarios y reposiciones desde la Bodega General, con historial por fecha.',
+      'Stock por área → Revisar cobros: desde la última vez que el área quedó completa, compara lo consumido con lo cobrado en las gestiones de Implantes y marca las cirugías que no informaron esos productos. Se puede exportar a Excel.',
+      'App para el celular (nuevo): entra a medra en el navegador del teléfono con /movil e instálala como app (“Medra Bodega”). Escanea con la cámara para hacer ingresos, egresos, inventarios y reposiciones de áreas y cajas.',
+    ],
+  },
+  {
     version: '1.0.9',
     fecha: '2026-12-18',
     cambios: [

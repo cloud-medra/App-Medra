@@ -4,6 +4,7 @@ import { BotonRestablecerAnchos } from '../../../ui/BotonRestablecerAnchos';
 import { TablaBodega, FilaBodega, FilaAnchoCompleto } from '../shared/TablaBodega';
 import { TD_BODEGA as TD, useAnchosTablaBodega } from '../shared/anchosTablaBodega';
 import { useReferenciaDe } from '../shared/referencias';
+import { useDestino } from './destinos';
 
 // Tabla con el diseño del Maestro (TablaBodega). columnas: [{ key, label,
 // ancho, min, alinear?, valor(l), clase?(l) }]; `clave` guarda los anchos.
@@ -38,6 +39,7 @@ const cantidad = (key, label, campo, clase) => ({ key, label, alinear: 'text-rig
 // Los dos detalles de un inventario de caja: consumo vs. el stock actual
 // registrado y faltante vs. el stock objetivo.
 const ResultadoInventario = ({ lineas }) => {
+  const tx = useDestino().texto;
   const referenciaDe = useReferenciaDe();
   const [columnasConsumo, columnasFaltante] = useMemo(() => {
     const comunes = [
@@ -71,11 +73,11 @@ const ResultadoInventario = ({ lineas }) => {
       />
       <Tabla
         titulo="2. Faltante vs. stock objetivo"
-        ayuda="Objetivo − contado: lo que hay que reponer para dejar la caja completa."
+        ayuda={tx('Objetivo − contado: lo que hay que reponer para dejar la caja completa.')}
         clave="bodega.caja.resultado.faltante"
         columnas={columnasFaltante}
         filas={lineas.filter((l) => l.faltante > 0)}
-        vacio="La caja quedó completa: no falta nada."
+        vacio={tx('La caja quedó completa: no falta nada.')}
       />
     </div>
   );

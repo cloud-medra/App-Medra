@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Undo2 } from 'lucide-react';
 import { planCorreccionCaja, claveLoteReposicion, pendienteDevolverLote } from '../../../../../functions/bodega/nucleo.mjs';
-import { corregirCaja, leerHistorialCaja, mensajeError } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
+import { useDestino } from './destinos';
 import { formatoCantidad } from '../shared/catalogosBodega';
 import { fechaHora } from '../shared/transito/transitos';
 import { BotonRestablecerAnchos } from '../../../ui/BotonRestablecerAnchos';
@@ -36,6 +37,8 @@ const INPUT = 'h-6 px-1.5 border border-gray-300 dark:border-gray-600 rounded te
 // vuelve a la Bodega General, al mismo lote y con el valor con que salió.
 // El stock actual de la caja se ajusta en la diferencia (planCorreccionCaja).
 const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
+  const destino = useDestino();
+  const tx = destino.texto;
   const [datos, setDatos] = useState(null); // { inventario, reposiciones }
   const [errorCarga, setErrorCarga] = useState('');
   const [escritos, setEscritos] = useState({}); // contado escrito a mano
@@ -44,15 +47,15 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
-  const conteo = useAnchosTablaBodega(COLUMNAS_CONTEO, 'bodega.modal.corregirCaja.conteo');
-  const lotesTabla = useAnchosTablaBodega(COLUMNAS_LOTES, 'bodega.modal.corregirCaja.lotes');
+  const conteo = useAnchosTablaBodega(COLUMNAS_CONTEO, `bodega.modal.corregir${destino.clave === 'caja' ? 'Caja' : 'Area'}.conteo`);
+  const lotesTabla = useAnchosTablaBodega(COLUMNAS_LOTES, `bodega.modal.corregir${destino.clave === 'caja' ? 'Caja' : 'Area'}.lotes`);
   const referenciaDe = useReferenciaDe();
 
   // Se lee al abrir: el último inventario y las últimas reposiciones (las
   // anteriores a ese inventario no se pueden corregir).
   useEffect(() => {
     let vigente = true;
-    Promise.all([leerHistorialCaja(caja.id, 'inventarios', 1), leerHistorialCaja(caja.id, 'reposiciones', 10)])
+    Promise.all([destino.api.historial(caja.id, 'inventarios', 1), destino.api.historial(caja.id, 'reposiciones', 10)])
       .then(([invs, reps]) => {
         if (!vigente) return;
         const inventario = invs[0] && invs[0].id === caja.ultimoInventario?.id ? invs[0] : null;
@@ -63,9 +66,9 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
           (r.lineas || []).flatMap((l) => (l.lotes || []).map((lt) => [claveLoteReposicion(l.productoId, lt.lote, lt.vencimiento), String(pendienteDevolverLote(lt))])),
         )])));
       })
-      .catch((e) => { if (vigente) setErrorCarga(mensajeError(e, 'No se pudo leer el historial de la caja.')); });
+      .catch((e) => { if (vigente) setErrorCarga(mensajeError(e, tx('No se pudo leer el historial de la caja.'))); });
     return () => { vigente = false; };
-  }, [caja.id, caja.ultimoInventario?.id]);
+  }, [caja.id, caja.ultimoInventario?.id, destino, tx]);
 
   const lotes = useMemo(() => lotesParaCorregir(datos?.reposiciones || []), [datos]);
   // Lo devuelto sube solo el contado real (ya estaba en la caja), salvo que se escriba a mano.
@@ -81,11 +84,11 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
   const sinCambios = !envio.hayCambios;
 
   const confirmar = async () => {
-    if (plan.errores.length) { setError(plan.errores.join(' ')); return; }
+    if (plan.errores.length) { setError(plan.errores.map(tx).join(' ')); return; }
     setGuardando(true);
     setError('');
     try {
-      const r = await corregirCaja({ cajaId: caja.id, inventarioId: datos.inventario?.id || null, conteos: envio.conteos, devoluciones: envio.devoluciones });
+      const r = await destino.api.corregir({ [destino.campoId]: caja.id, inventarioId: datos.inventario?.id || null, conteos: envio.conteos, devoluciones: envio.devoluciones });
       setResultado({ ...r, cambiosStock });
       onHecho();
     } catch (e) {
@@ -114,7 +117,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
               </p>
               {resultado.cambiosStock.length > 0 && (
                 <ul className="text-tinta-secundaria list-disc pl-5">
-                  {resultado.cambiosStock.map((c) => <li key={c.id}>{c.nombre}: stock de la caja {formatoCantidad(c.antes)} → {formatoCantidad(c.despues)}</li>)}
+                  {resultado.cambiosStock.map((c) => <li key={c.id}>{c.nombre}: {tx('stock de la caja')} {formatoCantidad(c.antes)} → {formatoCantidad(c.despues)}</li>)}
                 </ul>
               )}
             </div>
@@ -123,7 +126,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
           ) : errorCarga ? (
             <p className="text-red-600">{errorCarga}</p>
           ) : nadaQueCorregir ? (
-            <p className="text-tinta-secundaria italic">La caja no tiene inventario ni reposiciones que corregir.</p>
+            <p className="text-tinta-secundaria italic">{tx('La caja no tiene inventario ni reposiciones que corregir.')}</p>
           ) : (
             <>
               {datos.inventario && (
@@ -131,7 +134,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
                   <div className="flex items-end justify-between gap-2">
                     <div>
                       <h4 className="text-etiqueta uppercase text-tinta-secundaria">1. Último inventario · {fechaHora(datos.inventario.fecha)} · {datos.inventario.usuario?.nombre || ''}</h4>
-                      <p className="text-secundario text-tinta-secundaria">Cambia lo contado donde te equivocaste. Lo que devuelvas abajo se suma solo aquí (ya estaba en la caja); puedes cambiarlo a mano.</p>
+                      <p className="text-secundario text-tinta-secundaria">Cambia lo contado donde te equivocaste. {tx('Lo que devuelvas abajo se suma solo aquí (ya estaba en la caja); puedes cambiarlo a mano.')}</p>
                     </div>
                     <BotonRestablecerAnchos onClick={conteo.restablecerAnchos} personalizados={conteo.personalizados} />
                   </div>
@@ -165,7 +168,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
                 <div className="flex items-end justify-between gap-2">
                   <div>
                     <h4 className="text-etiqueta uppercase text-tinta-secundaria">{datos.inventario ? '2. ' : ''}Reposiciones {datos.inventario ? 'después de ese inventario' : 'recientes'}</h4>
-                    <p className="text-secundario text-tinta-secundaria">Indica por lote cuánto pusiste de verdad en la caja. El resto vuelve a la Bodega General, al mismo lote, y se cuenta como que ya estaba en la caja.</p>
+                    <p className="text-secundario text-tinta-secundaria">{tx('Indica por lote cuánto pusiste de verdad en la caja. El resto vuelve a la Bodega General, al mismo lote, y se cuenta como que ya estaba en la caja.')}</p>
                   </div>
                   <BotonRestablecerAnchos onClick={lotesTabla.restablecerAnchos} personalizados={lotesTabla.personalizados} />
                 </div>
@@ -200,9 +203,9 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
               {!sinCambios && (
                 <section className="rounded border border-gray-200 dark:border-gray-700 p-2">
                   <h4 className="text-etiqueta uppercase text-tinta-secundaria mb-1">Resultado</h4>
-                  {cambiosStock.length === 0 ? <p className="text-tinta-secundaria">El stock de la caja no cambia.</p> : (
+                  {cambiosStock.length === 0 ? <p className="text-tinta-secundaria">{tx('El stock de la caja no cambia.')}</p> : (
                     <ul className="list-disc pl-5">
-                      {cambiosStock.map((c) => <li key={c.id}>{c.nombre}: stock de la caja {formatoCantidad(c.antes)} → <span className="tabular-nums">{formatoCantidad(c.despues)}</span></li>)}
+                      {cambiosStock.map((c) => <li key={c.id}>{c.nombre}: {tx('stock de la caja')} {formatoCantidad(c.antes)} → <span className="tabular-nums">{formatoCantidad(c.despues)}</span></li>)}
                     </ul>
                   )}
                   {plan.totalDevuelto > 0 && <p className="mt-1">Vuelven {formatoCantidad(plan.totalDevuelto)} u. a la Bodega General.</p>}
@@ -211,7 +214,7 @@ const CorregirCajaModal = ({ caja, onCerrar, onHecho }) => {
             </>
           )}
           {error && <p className="text-red-600">{error}</p>}
-          {!resultado && !error && !sinCambios && plan.errores.length > 0 && <p className="text-amber-700 dark:text-amber-300">{plan.errores[0]}</p>}
+          {!resultado && !error && !sinCambios && plan.errores.length > 0 && <p className="text-amber-700 dark:text-amber-300">{tx(plan.errores[0])}</p>}
         </div>
         <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap justify-end gap-2">
           {resultado ? (

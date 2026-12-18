@@ -23,6 +23,7 @@ export const referenciaMovimiento = (m) => {
   if (r.tipo === 'SALIDA') return `Salida N° ${r.numero}`;
   if (r.tipo === 'INVENTARIO') return `Inventario ${r.nombre || ''}`.trim();
   if (r.tipo === 'REPOSICION_CAJA') return `${m.tipo === 'RETORNO_CAJA' ? 'Corrección' : 'Reposición'} caja: ${r.numero || ''}`.trim();
+  if (r.tipo === 'REPOSICION_AREA') return `${m.tipo === 'RETORNO_AREA' ? 'Corrección' : 'Reposición'} área: ${r.numero || ''}`.trim();
   if (r.tipo === 'KIT') return `Kit ${r.numero || ''}`.trim();
   return '';
 };

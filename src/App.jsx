@@ -4,6 +4,7 @@ import Plataforma from './pages/Plataforma';
 import CambiarPassword from './pages/auth/CambiarPassword';
 import ProtectedRoute from './components/ProtectedRoute';
 import TestPage from './pages/TestPage';
+import AppMovil from './pages/movil/AppMovil';
 import { ToastProvider } from './context/ToastContext';
 import { ModalProvider } from './context/ModalContext';
 import { UserProvider } from './context/UserContext';
@@ -33,6 +34,15 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <Plataforma />
+                    </ProtectedRoute>
+                  }
+                />
+                {/* App del celular (instalable): src/pages/movil/AppMovil.jsx */}
+                <Route
+                  path="/movil"
+                  element={
+                    <ProtectedRoute>
+                      <AppMovil />
                     </ProtectedRoute>
                   }
                 />

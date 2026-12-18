@@ -56,6 +56,9 @@ const RUTAS_DINAMICAS = {
   'modulos/bodega/shared/documentos/EditorLineasStock.jsx': ['/bodega/ingresoBodega', '/bodega/inventarioBodega'],
   // Bodega: tabla de tránsitos de Tránsito y de Tránsito por centro (prop rutaVista).
   'modulos/bodega/shared/transito/TablaTransitos.jsx': ['/bodega/transitoBodega', '/bodega/centrosBodega'],
+  // Bodega: Cajas y Stock por área usan las mismas pantallas (cajasBodega/destinos.js).
+  'modulos/bodega/cajasBodega/CajasBodega.jsx': ['/bodega/cajasBodega', '/bodega/areasBodega'],
+  'modulos/bodega/cajasBodega/DetalleCaja.jsx': ['/bodega/cajasBodega', '/bodega/areasBodega'],
 };
 
 const usos = [];
@@ -139,6 +142,7 @@ const TABLAS_PENDIENTES = new Set([
   'modulos/bodega/cajasBodega/ResultadoInventario.jsx',
   'modulos/bodega/cajasBodega/DetalleReposicion.jsx',
   'modulos/bodega/cajasBodega/ReponerCajaModal.jsx',
+  'modulos/bodega/areasBodega/RevisarCobrosModal.jsx',
   // Stock consignado: formulario de la consignación (no listado).
   'modulos/bodega/consignacionesBodega/FormConsignacionModal.jsx',
 ]);

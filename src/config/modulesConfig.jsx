@@ -84,7 +84,8 @@ import {
   AlertTriangle,
   CheckSquare,
   CheckCircle2,
-  Edit3
+  Edit3,
+  MapPin
 } from "lucide-react";
 import { FASES_CONTROL_PROCESOS, CONTENEDORES_PESTANAS } from './pestanasControlProcesos.js';
 
@@ -270,6 +271,7 @@ export const MODULES = {
       { label: 'Consumo por centro', path: '/bodega/consumoBodega', icon: <BarChart3 size={14} />, color: PALETA_MENU.pizarra },
       { label: 'Inventario físico', path: '/bodega/inventarioBodega', icon: <ClipboardCheck size={14} />, color: PALETA_MENU.azul },
       { label: 'Cajas', path: '/bodega/cajasBodega', icon: <Package size={14} />, color: PALETA_MENU.verde },
+      { label: 'Stock por área', path: '/bodega/areasBodega', icon: <MapPin size={14} />, color: PALETA_MENU.ambar },
       { label: 'Stock consignado', path: '/bodega/consignacionesBodega', icon: <Handshake size={14} />, color: PALETA_MENU.frambuesa },
       { label: 'Categorías y unidades', path: '/bodega/catalogosBodega', icon: <Tags size={14} />, color: PALETA_MENU.violeta },
     ]

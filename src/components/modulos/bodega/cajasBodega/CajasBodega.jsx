@@ -3,18 +3,16 @@ import { Package, RefreshCw, Plus } from 'lucide-react';
 import { useToast } from '../../../../context/ToastContext';
 import { useColumnasPermitidas } from '../../../../hooks/useColumnasPermitidas';
 import { useGranularPermission } from '../../../../hooks/useGranularPermission';
-import { leerCajas, leerCaja, mensajeError } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
 import { formatoCantidad } from '../shared/catalogosBodega';
 import { fechaHora } from '../shared/transito/transitos';
 import DetalleCaja from './DetalleCaja';
 import FormCajaModal from './FormCajaModal';
 import { BarraCompletitud } from './comunes';
-import { idUnico } from '../../../../../functions/bodega/nucleo.mjs';
+import { DESTINO_VISTA_CAJA, DestinoProvider } from './destinos';
 import { BotonRestablecerAnchos } from '../../../ui/BotonRestablecerAnchos';
 import { TablaBodega, FilaBodega, FilaAnchoCompleto } from '../shared/TablaBodega';
 import { TD_BODEGA as TD, useAnchosTablaBodega } from '../shared/anchosTablaBodega';
-
-const PATH_VISTA = '/bodega/cajasBodega';
 
 const COLUMNAS = [
   { key: 'nombre', label: 'Caja', fija: true, ancho: 260, min: 110 },
@@ -27,11 +25,19 @@ const COLUMNAS = [
 // Cajas (kits): listado con cantidad de productos y % de completitud
 // (stock actual vs. objetivo), y el detalle de cada caja. El listado lee
 // solo los documentos de las cajas, nunca su historial.
-const CajasBodega = () => {
+// La misma pantalla es Stock por área (AreasBodega.jsx) con
+// destino={DESTINO_VISTA_AREA}: cambian la ruta de permisos, las lecturas,
+// las Functions y los textos (destinos.js). `accionesDetalle(caja)` agrega
+// botones propios al detalle (el área: Revisar cobros) y `extrasFormulario`
+// campos al formulario.
+const CajasBodega = ({ destino = DESTINO_VISTA_CAJA, accionesDetalle = null, extrasFormulario = null, icono: Icono = Package }) => {
+  const PATH_VISTA = destino.path;
+  const tx = destino.texto;
   const { showToast } = useToast();
   const { hasPermission } = useGranularPermission();
-  const { columnasVisibles } = useColumnasPermitidas(PATH_VISTA, 'cajas', COLUMNAS);
-  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(columnasVisibles, 'bodega.cajas');
+  const { columnasVisibles: visiblesBase } = useColumnasPermitidas(PATH_VISTA, 'cajas', COLUMNAS);
+  const columnasVisibles = useMemo(() => visiblesBase.map((c) => ({ ...c, label: tx(c.label) })), [visiblesBase, tx]);
+  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(columnasVisibles, `${destino.prefijoAnchos}s`);
   const [cajas, setCajas] = useState(null);
   const [abierta, setAbierta] = useState(null);
   const [creando, setCreando] = useState(false);
@@ -40,17 +46,17 @@ const CajasBodega = () => {
 
   useEffect(() => {
     let vigente = true;
-    leerCajas()
+    destino.api.leerTodos()
       .then((lista) => { if (vigente) setCajas(lista); })
-      .catch((e) => { if (vigente) { setCajas([]); showToast(mensajeError(e, 'No se pudieron leer las cajas.'), 'error'); } });
+      .catch((e) => { if (vigente) { setCajas([]); showToast(mensajeError(e, tx('No se pudieron leer las cajas.')), 'error'); } });
     return () => { vigente = false; };
-  }, [version, showToast]);
+  }, [version, showToast, destino, tx]);
   const recargar = () => { setCajas(null); setVersion((v) => v + 1); };
 
   // Tras guardar, inventariar o reponer: relee solo la caja abierta (1 lectura).
   const refrescarAbierta = async (id = abierta?.id) => {
     try {
-      const caja = await leerCaja(id);
+      const caja = await destino.api.leerUno(id);
       setAbierta(caja);
       if (caja) setCajas((lista) => (lista || []).map((c) => (c.id === caja.id ? caja : c)));
     } catch (e) {
@@ -60,18 +66,19 @@ const CajasBodega = () => {
 
   const visibles = (cajas || []).filter((c) => verInactivas || c.activa !== false);
   // Nombres en uso (activas e inactivas), con la misma clave del candado del servidor.
-  const nombresOcupados = useMemo(() => new Set((cajas || []).map((c) => idUnico.caja(c.nombre))), [cajas]);
+  const nombresOcupados = useMemo(() => new Set((cajas || []).map((c) => destino.idUnico(c.nombre))), [cajas, destino]);
 
   return (
+    <DestinoProvider value={destino}>
     <div className="w-full h-full flex flex-col bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm overflow-hidden text-secundario">
       <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/80">
-        <h2 className="text-titulo-seccion text-tinta-principal flex items-center gap-1.5"><Package size={14} className="text-[#2383C2]" /> Cajas</h2>
+        <h2 className="text-titulo-seccion text-tinta-principal flex items-center gap-1.5"><Icono size={14} className="text-[#2383C2]" /> {tx('Cajas')}</h2>
         {!abierta && (
           <div className="flex items-center gap-1.5">
             <label className="flex items-center gap-1 text-tinta-secundaria"><input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} /> Ver inactivas</label>
             <button type="button" onClick={recargar} className="h-7 px-2 rounded border border-gray-300 dark:border-gray-600 text-etiqueta flex items-center gap-1 text-tinta-secundaria"><RefreshCw size={12} /> Actualizar</button>
             {hasPermission(PATH_VISTA, 'cajas', 'btn_guardar') && (
-              <button type="button" onClick={() => setCreando(true)} className="h-7 px-2 rounded bg-[#2383C2] text-white text-etiqueta flex items-center gap-1"><Plus size={12} /> Nueva caja</button>
+              <button type="button" onClick={() => setCreando(true)} className="h-7 px-2 rounded bg-[#2383C2] text-white text-etiqueta flex items-center gap-1"><Plus size={12} /> {tx('Nueva caja')}</button>
             )}
           </div>
         )}
@@ -82,6 +89,8 @@ const CajasBodega = () => {
             key={abierta.id} // al pasar a otra caja (p. ej. la duplicada) no arrastra historial ni modales
             caja={abierta} onVolver={() => setAbierta(null)} onCambio={() => refrescarAbierta()}
             nombresOcupados={nombresOcupados}
+            accionesExtra={accionesDetalle}
+            extrasFormulario={extrasFormulario}
             // Igual que al crear: relee el listado y abre la caja nueva.
             onDuplicada={(id) => { recargar(); refrescarAbierta(id); }}
           />
@@ -92,7 +101,7 @@ const CajasBodega = () => {
             <div className="flex justify-end"><BotonRestablecerAnchos onClick={restablecerAnchos} personalizados={personalizados} /></div>
             <div className="border border-gray-200 dark:border-gray-700 rounded overflow-auto">
               <TablaBodega columnas={columnasVisibles} anchos={anchos} onResize={handleResize}>
-                {visibles.length === 0 && <FilaAnchoCompleto columnas={columnasVisibles}>No hay cajas.</FilaAnchoCompleto>}
+                {visibles.length === 0 && <FilaAnchoCompleto columnas={columnasVisibles}>{tx('No hay cajas.')}</FilaAnchoCompleto>}
                 {visibles.map((c) => (
                   <FilaBodega key={c.id} columnas={columnasVisibles} className="cursor-pointer" onClick={() => setAbierta(c)} celdas={{
                     nombre: (
@@ -111,8 +120,9 @@ const CajasBodega = () => {
           </div>
         )}
       </div>
-      {creando && <FormCajaModal onCerrar={() => setCreando(false)} onGuardada={(id) => { setCreando(false); recargar(); refrescarAbierta(id); }} />}
+      {creando && <FormCajaModal extras={extrasFormulario} onCerrar={() => setCreando(false)} onGuardada={(id) => { setCreando(false); recargar(); refrescarAbierta(id); }} />}
     </div>
+    </DestinoProvider>
   );
 };
 

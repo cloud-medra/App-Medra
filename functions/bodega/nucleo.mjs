@@ -32,6 +32,7 @@ export const RUTAS = Object.freeze({
   inventario: '/bodega/inventarioBodega',
   catalogos: '/bodega/catalogosBodega',
   cajas: '/bodega/cajasBodega',
+  areas: '/bodega/areasBodega',
   consignaciones: '/bodega/consignacionesBodega',
 });
 
@@ -67,6 +68,13 @@ export const ACCIONES = Object.freeze({
   duplicarCaja: [MODULO, RUTAS.cajas, 'cajas', 'btn_guardar'],
   inventariarCaja: [MODULO, RUTAS.cajas, 'caja', 'btn_inventario'],
   reponerCaja: [MODULO, RUTAS.cajas, 'caja', 'btn_reponer'],
+  // Stock por área: mismas acciones que las cajas, con permisos propios de su
+  // ruta. Las secciones se llaman igual que en Cajas ('cajas' = listado,
+  // 'caja' = detalle) porque las dos usan las mismas pantallas.
+  guardarArea: [MODULO, RUTAS.areas, 'cajas', 'btn_guardar'],
+  ordenarArea: [MODULO, RUTAS.areas, 'cajas', 'btn_guardar'],
+  inventariarArea: [MODULO, RUTAS.areas, 'caja', 'btn_inventario'],
+  reponerArea: [MODULO, RUTAS.areas, 'caja', 'btn_reponer'],
   guardarConsignacion: [MODULO, RUTAS.consignaciones, 'consignacion', 'btn_guardar'],
 });
 
@@ -105,6 +113,7 @@ export const COL = Object.freeze({
   transitoCentros: 'bodega_transito_centros',
   inventarios: 'bodega_inventarios',
   cajas: 'bodega_cajas',
+  areas: 'bodega_areas',
   consignaciones: 'bodega_consignaciones',
 });
 
@@ -126,6 +135,10 @@ export const TIPOS_MOVIMIENTO = Object.freeze({
   // Corrección de una reposición de caja: lo que no se repuso de verdad
   // vuelve a la Bodega General, al mismo lote y con el valor con que salió.
   RETORNO_CAJA: { etiqueta: 'Retorno desde caja', disponible: 1, transito: 0 },
+  // Stock por área (mismo flujo que las cajas): sale de la Bodega General
+  // hacia el stock que se deja en un área, y vuelve al corregir.
+  REPOSICION_AREA: { etiqueta: 'Reposición área', disponible: -1, transito: 0 },
+  RETORNO_AREA: { etiqueta: 'Retorno desde área', disponible: 1, transito: 0 },
   // Armado de Kits (functions/armadoKits): sale de la Bodega General hacia un
   // kit y vuelve al disponible al editarlo o eliminarlo.
   ASIGNACION_KIT: { etiqueta: 'Asignación a kit', disponible: -1, transito: 0 },
@@ -177,6 +190,7 @@ export const idUnico = Object.freeze({
   maestroClinico: (id) => `maestro__${idVinculo(id)}`,
   catalogo: (tipo, nombre) => `catalogo__${tipo}__${idVinculo(normalizarClave(nombre))}`,
   caja: (nombre) => `caja__${idVinculo(normalizarClave(nombre))}`,
+  area: (nombre) => `area__${idVinculo(normalizarClave(nombre))}`,
 });
 
 // ---------------- Catálogos (categorías y unidades) ----------------
@@ -1018,7 +1032,8 @@ export const validarConsignacion = (datos = {}, productos = {}) => {
 // movimiento guarda `costoUnitario`, `valor`, `linea` y `periodoId`.
 // Cuadratura del periodo:
 //   saldo inicial + carga inicial + ingresos + retornos − consumo
-//   − salida a centros − salida a cajas + retorno desde cajas ± ajustes = saldo final
+//   − salida a centros − salida a cajas + retorno desde cajas
+//   − salida a áreas + retorno desde áreas ± ajustes = saldo final
 
 export const LINEAS_PERIODO = Object.freeze({
   cargaInicial: { etiqueta: 'Carga inicial', signo: 1 },
@@ -1028,6 +1043,8 @@ export const LINEAS_PERIODO = Object.freeze({
   salidaCentros: { etiqueta: 'Salida a centros', signo: -1 },
   salidaCajas: { etiqueta: 'Salida a cajas', signo: -1 },
   retornoCajas: { etiqueta: 'Retorno desde cajas', signo: 1 },
+  salidaAreas: { etiqueta: 'Salida a áreas', signo: -1 },
+  retornoAreas: { etiqueta: 'Retorno desde áreas', signo: 1 },
   salidaKits: { etiqueta: 'Salida a kits', signo: -1 },
   retornoKits: { etiqueta: 'Retorno desde kits', signo: 1 },
   reposicionCentros: { etiqueta: 'Reposición desde centros', signo: 1 },
@@ -1046,6 +1063,8 @@ export const LINEA_DE_MOVIMIENTO = Object.freeze({
   DEJADO_EN_CENTRO: 'salidaCentros',
   REPOSICION_CAJA: 'salidaCajas',
   RETORNO_CAJA: 'retornoCajas',
+  REPOSICION_AREA: 'salidaAreas',
+  RETORNO_AREA: 'retornoAreas',
   ASIGNACION_KIT: 'salidaKits',
   RETORNO_KIT: 'retornoKits',
   REPOSICION_KIT: 'reposicionCentros',
@@ -1146,6 +1165,8 @@ export const aplicarReposicionKit = entradaConValor(LINEA_DE_MOVIMIENTO.REPOSICI
 // Retorno desde una caja (RETORNO_CAJA, corrección de una reposición): vuelve
 // el valor exacto con que salieron esas unidades, igual que el retorno de kits.
 export const aplicarRetornoCaja = entradaConValor(LINEA_DE_MOVIMIENTO.RETORNO_CAJA);
+// Retorno desde un área (RETORNO_AREA): igual que el de las cajas.
+export const aplicarRetornoArea = entradaConValor(LINEA_DE_MOVIMIENTO.RETORNO_AREA);
 
 // Campos de costo que se guardan en el producto.
 export const camposCosto = (costo) => ({ costoPromedio: Number(costo.costoPromedio) || 0, valorStock: Number(costo.valorStock) || 0 });

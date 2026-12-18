@@ -64,6 +64,12 @@ exports.bodegaInventariarCaja = callable('inventariarCaja');
 exports.bodegaReponerCaja = callable('reponerCaja');
 // Corregir el último inventario de una caja y devolver lo no repuesto a la Bodega General.
 exports.bodegaCorregirCaja = callable('corregirCaja');
+// Stock por área (mismo flujo que las cajas, colección bodega_areas).
+exports.bodegaGuardarArea = callable('guardarArea');
+exports.bodegaOrdenarArea = callable('ordenarArea');
+exports.bodegaInventariarArea = callable('inventariarArea');
+exports.bodegaReponerArea = callable('reponerArea');
+exports.bodegaCorregirArea = callable('corregirArea');
 // Stock consignado: lo que cada empresa consignante dejó (no mueve stock).
 exports.bodegaGuardarConsignacion = callable('guardarConsignacion');
 

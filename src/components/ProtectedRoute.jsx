@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { RUTA_MOVIL, LOGIN_DESDE_MOVIL } from '../pages/movil/movil';
 import { useUser } from '../context/UserContext';
 import Spinner from './ui/Spinner';
 
 const ProtectedRoute = ({ children }) => {
   const { userData, loading } = useUser();
+  const { pathname } = useLocation();
 
   // Defensa contra bfcache: si el navegador restaura esta pantalla protegida
   // desde el back-forward cache (por ejemplo, con "Atrás" tras cerrar
@@ -31,8 +33,9 @@ const ProtectedRoute = ({ children }) => {
   }
 
   // 2. Si no hay usuario en el contexto, redirigimos al login
+  // Desde la app del celular, el login vuelve a ella (?volver=movil).
   if (!userData) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={pathname.startsWith(RUTA_MOVIL) ? LOGIN_DESDE_MOVIL : '/'} replace />;
   }
 
   // 3. Si el usuario existe pero no ha cambiado su contraseña, redirigimos

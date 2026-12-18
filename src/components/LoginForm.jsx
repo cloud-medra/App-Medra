@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { rutaDeRegreso, PARAM_VOLVER } from '../pages/movil/movil';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema } from '../schemas/loginSchema';
 import { signInWithCustomToken, signOut } from 'firebase/auth';
@@ -44,6 +45,9 @@ const mensajeErrorLogin = (error) => {
 
 const LoginForm = () => {
   const navigate = useNavigate();
+  const { search } = useLocation();
+  // ?volver=movil: se entró desde la app del celular y se vuelve a ella.
+  const destinoTrasLogin = rutaDeRegreso(new URLSearchParams(search).get(PARAM_VOLVER)) || '/plataforma';
   const { userData, loading: cargandoUsuario, perfilError } = useUser();
   const [capsLockOn, setCapsLockOn] = useState(false);
   // true desde que se envía el formulario hasta que se navega o falla.
@@ -76,8 +80,8 @@ const LoginForm = () => {
   // con otro usuario), su getDoc caía sobre la instancia terminada y fallaba.
   useEffect(() => {
     if (cargandoUsuario || !userData) return;
-    navigate(userData.passwordChanged === false ? '/cambiar-password' : '/plataforma', { replace: true });
-  }, [cargandoUsuario, userData, navigate]);
+    navigate(userData.passwordChanged === false ? '/cambiar-password' : destinoTrasLogin, { replace: true });
+  }, [cargandoUsuario, userData, navigate, destinoTrasLogin]);
 
   // Autenticado pero sin perfil utilizable: se cierra la sesión para que el
   // próximo intento parta limpio.

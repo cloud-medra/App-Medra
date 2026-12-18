@@ -974,6 +974,10 @@ service cloud.firestore {
     match /bodega_cajas/{document=**} {
       allow read: if leeBodega();
     }
+    // Stock por área (mismo modelo que las cajas) con su historial.
+    match /bodega_areas/{document=**} {
+      allow read: if leeBodega();
+    }
     // Stock consignado: lo que cada empresa dejó (con su auditoría).
     match /bodega_consignaciones/{document=**} {
       allow read: if leeBodega();

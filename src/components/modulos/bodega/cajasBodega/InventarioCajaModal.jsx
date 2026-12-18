@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { X, ClipboardCheck } from 'lucide-react';
 import { resultadoInventarioCaja } from '../../../../../functions/bodega/nucleo.mjs';
-import { inventariarCaja, mensajeError } from '../shared/bodegaApi';
+import { mensajeError } from '../shared/bodegaApi';
+import { useDestino } from './destinos';
 import { formatoCantidad } from '../shared/catalogosBodega';
 import ResultadoInventario from './ResultadoInventario';
 import { productosDeCaja } from './cajas';
@@ -24,21 +25,23 @@ const COLUMNAS = [
 // resultado (consumo y faltante). `pie` recibe el inventario guardado
 // para agregar acciones (reponer, exportar).
 const InventarioCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
+  const destino = useDestino();
+  const tx = destino.texto;
   const productos = useMemo(() => productosDeCaja(caja), [caja]);
   const [conteos, setConteos] = useState({});
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
-  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(COLUMNAS, 'bodega.modal.inventarioCaja');
+  const { anchos, handleResize, restablecerAnchos, personalizados } = useAnchosTablaBodega(COLUMNAS, destino.clave === 'caja' ? 'bodega.modal.inventarioCaja' : 'bodega.modal.inventarioArea');
   const referenciaDe = useReferenciaDe();
 
   const confirmar = async () => {
     const { errores } = resultadoInventarioCaja(caja.productos, conteos);
-    if (errores.length) { setError(errores[0] + (errores.length > 1 ? ` (y ${errores.length - 1} más)` : '')); return; }
+    if (errores.length) { setError(tx(errores[0]) + (errores.length > 1 ? ` (y ${errores.length - 1} más)` : '')); return; }
     setGuardando(true);
     setError('');
     try {
-      const r = await inventariarCaja({ cajaId: caja.id, conteos: Object.fromEntries(Object.entries(conteos).map(([k, v]) => [k, Number(v)])) });
+      const r = await destino.api.inventariar({ [destino.campoId]: caja.id, conteos: Object.fromEntries(Object.entries(conteos).map(([k, v]) => [k, Number(v)])) });
       setResultado({ ...r, fecha: new Date() });
       onHecho();
     } catch (e) {
@@ -49,7 +52,7 @@ const InventarioCajaModal = ({ caja, onCerrar, onHecho, pie }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="Inventario de la caja">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={tx('Inventario de la caja')}>
       <div className="w-full max-w-3xl max-h-[92vh] flex flex-col bg-white dark:bg-gray-800 rounded-lg shadow-2xl border border-gray-200 dark:border-gray-700 text-normal">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-start justify-between">
           <h3 className="text-subtitulo flex items-center gap-1.5"><ClipboardCheck size={15} /> {resultado ? 'Resultado del inventario' : 'Hacer inventario'} · {caja.nombre}</h3>

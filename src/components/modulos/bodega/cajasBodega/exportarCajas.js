@@ -48,12 +48,13 @@ const quien = (registro) => [fechaHora(registro.fecha) || fechaHora(new Date()),
 const idsDeCaja = (caja) => productosDeCaja(caja).map((p) => p.productoId);
 const conFaltante = (l) => l.faltante > 0;
 
-export const exportarContenidoCaja = (caja, formato) => {
+// `tx` (opcional): pasa los textos a los de un área (destinos.js).
+export const exportarContenidoCaja = (caja, formato, tx = (t) => t) => {
   const filas = productosDeCaja(caja);
-  const base = `caja_${caja.nombre}`;
+  const base = `${tx('caja')}_${caja.nombre}`;
   if (formato === 'excel') return exportarExcel(base, [{ nombre: 'Contenido', columnas: COLUMNAS_CONTENIDO, filas }]);
   return generarPdfCaja(base, {
-    tipo: 'Contenido de la caja',
+    tipo: tx('Contenido de la caja'),
     titulo: caja.nombre,
     detalle: caja.descripcion || '',
     generado: fechaHora(new Date()),
@@ -63,14 +64,14 @@ export const exportarContenidoCaja = (caja, formato) => {
       { etiqueta: 'Unidades objetivo', valor: caja.totalObjetivo || 0 },
       { etiqueta: 'Unidades faltantes', valor: caja.totalFaltante || 0, alerta: caja.totalFaltante > 0 },
     ],
-    secciones: [{ columnas: COLUMNAS_CONTENIDO, filas, resaltar: conFaltante, alerta: 'Faltante', vacio: 'La caja no tiene productos.' }],
+    secciones: [{ columnas: COLUMNAS_CONTENIDO, filas, resaltar: conFaltante, alerta: 'Faltante', vacio: tx('La caja no tiene productos.') }],
   });
 };
 
 // inventario: { fecha, usuario, lineas, resumen } (guardado o recién hecho).
-export const exportarInventarioCaja = (caja, inventario, formato) => {
+export const exportarInventarioCaja = (caja, inventario, formato, tx = (t) => t) => {
   const lineas = inventario.lineas || [];
-  const base = `inventario_caja_${caja.nombre}`;
+  const base = `${tx('inventario_caja')}_${caja.nombre}`;
   if (formato === 'excel') {
     return exportarExcel(base, [
       { nombre: 'Consumo vs actual', columnas: COLUMNAS_CONSUMO, filas: lineas },
@@ -81,7 +82,7 @@ export const exportarInventarioCaja = (caja, inventario, formato) => {
   const faltantes = ordenadas.filter(conFaltante);
   const unidadesFaltantes = faltantes.reduce((n, l) => n + l.faltante, 0);
   return generarPdfCaja(base, {
-    tipo: 'Inventario de la caja',
+    tipo: tx('Inventario de la caja'),
     titulo: caja.nombre,
     detalle: `Inventario del ${quien(inventario)}`,
     generado: fechaHora(new Date()),
@@ -99,12 +100,12 @@ export const exportarInventarioCaja = (caja, inventario, formato) => {
 };
 
 // reposicion: { fecha, usuario, lineas, totalRepuesto, totalPendiente }.
-export const exportarReposicionCaja = (caja, reposicion, formato) => {
+export const exportarReposicionCaja = (caja, reposicion, formato, tx = (t) => t) => {
   const lineas = reposicion.lineas || [];
-  const base = `reposicion_caja_${caja.nombre}`;
+  const base = `${tx('reposicion_caja')}_${caja.nombre}`;
   if (formato === 'excel') return exportarExcel(base, [{ nombre: 'Reposición', columnas: COLUMNAS_REPOSICION, filas: lineas }]);
   return generarPdfCaja(base, {
-    tipo: 'Reposición de la caja',
+    tipo: tx('Reposición de la caja'),
     titulo: caja.nombre,
     detalle: `Reposición del ${quien(reposicion)} · desde la Bodega General`,
     generado: fechaHora(new Date()),
