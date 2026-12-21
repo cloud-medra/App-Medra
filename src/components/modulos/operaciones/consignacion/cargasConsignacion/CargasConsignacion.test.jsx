@@ -9,11 +9,19 @@ const mockGetDoc = vi.fn();
 vi.mock('../../../../../firebaseConfig', () => ({ db: {} }));
 vi.mock('../../../../../context/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../../../context/ModalContext', () => ({ useModal: () => ({ confirmAction: vi.fn() }) }));
+const mesesDe = vi.fn(async () => ({ '09': 3, [String(new Date().getMonth() + 1).padStart(2, '0')]: 4 }));
+vi.mock('../../shared/gestion/usePeriodosConDatos', () => ({
+  useConteosPeriodosGestiones: () => ({ conteoAnios: null, mesesDe })
+}));
 vi.mock('../../shared/ocIndex/useSincronizarOC', () => ({
   useSincronizarOC: () => ({ sincronizandoOC: false, handleSincronizarOC: vi.fn(), resumenOC: null, cerrarResumenOC: vi.fn() })
 }));
 vi.mock('../../shared/ocIndex/SincronizarOCResumenModal', () => ({ SincronizarOCResumenModal: () => null }));
 vi.mock('firebase/firestore', () => ({
+  collection: vi.fn(),
+  doc: vi.fn(),
+  runTransaction: vi.fn(),
+  documentId: () => '__name__',
   collectionGroup: vi.fn(() => ({})),
   query: vi.fn(() => ({})),
   orderBy: vi.fn(),

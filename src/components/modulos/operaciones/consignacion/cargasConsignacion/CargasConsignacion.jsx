@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   collectionGroup,
   query,
@@ -20,7 +20,9 @@ import { buscarReporteInfoPorAdmision } from '../registroConsignacion/utils/busc
 import CargasConsignacionFiltros from './components/CargasConsignacionFiltros';
 import CargasConsignacionTable from './components/CargasConsignacionTable';
 import CargasConsignacionDetalleView from './components/CargasConsignacionDetalleView';
-import { ordenarMeses } from '../../../../../utils/ordenarMeses';
+import {
+  leerRegistrosDelMes, obtenerAnioActual, obtenerMesActual, periodoDeClave, usePeriodoRegistros
+} from '../utils/periodoRegistros';
 import { ordenarRegistrosCargas } from './utils/ordenarRegistrosCargas';
 import { combinarItemsActualizados } from './utils/combinarItemsActualizados';
 import { useSincronizarOC } from '../../shared/ocIndex/useSincronizarOC';
@@ -53,9 +55,10 @@ const CargasConsignacion = () => {
   const [hayMas, setHayMas] = useState(false);
 
   const [busqueda, setBusqueda] = useState('');
-  // Por defecto parte en el año y mes actuales (filtro del lado del cliente).
-  const [filtroAnio, setFiltroAnio] = useState(() => new Date().getFullYear().toString());
-  const [filtroMes, setFiltroMes] = useState(() => String(new Date().getMonth() + 1).padStart(2, '0'));
+  // Parte en el año y mes actuales; el mes elegido se lee completo.
+  const {
+    filtroAnio, setFiltroAnio, filtroMes, setFiltroMes, opcionesFechas, clavePeriodo
+  } = usePeriodoRegistros(registros);
   const [filtroDia, setFiltroDia] = useState('');
   const [filtrosEstados, setFiltrosEstados] = useState([ESTADO_POR_DEFECTO]);
   const [filtroSoloHastaHoy, setFiltroSoloHastaHoy] = useState(true);
@@ -70,8 +73,8 @@ const CargasConsignacion = () => {
   const { showToast } = useToast();
   const { confirmAction } = useModal();
 
-  const procesarSnap = (snap) => {
-    const lista = snap.docs
+  const procesarDocs = (docs) => {
+    const lista = docs
       .filter((d) => d.ref.path.startsWith(`${COL_BASE}/`))
       .map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
 
@@ -87,9 +90,22 @@ const CargasConsignacion = () => {
     else if (filtrosEstados.length > 1) restricciones.push(where('estado', 'in', filtrosEstados));
   };
 
+  // Descarta la respuesta de un período o estado que ya no es el elegido.
+  const pedidoRef = useRef(0);
+
   const cargarPrimeraPagina = useCallback(async () => {
+    const pedido = ++pedidoRef.current;
     setCargandoLista(true);
     try {
+      if (clavePeriodo) {
+        const docs = await leerRegistrosDelMes(db, { ...periodoDeClave(clavePeriodo), estados: filtrosEstados });
+        if (pedido !== pedidoRef.current) return;
+        setRegistros(procesarDocs(docs));
+        setUltimoDoc(null);
+        setHayMas(false);
+        return;
+      }
+
       const restricciones = [];
       agregarRestriccionEstados(restricciones);
       restricciones.push(orderBy('fechaRegistro', 'desc'));
@@ -98,19 +114,21 @@ const CargasConsignacion = () => {
       const q = query(collectionGroup(db, NOMBRE_SUBCOL_DETALLES), ...restricciones);
       const snap = await getDocs(q);
 
-      setRegistros(procesarSnap(snap));
+      if (pedido !== pedidoRef.current) return;
+      setRegistros(procesarDocs(snap.docs));
       setUltimoDoc(snap.docs[snap.docs.length - 1] || null);
       setHayMas(snap.docs.length === TAMANO_PAGINA);
     } catch (error) {
       console.error('Error al cargar consignacion_registros:', error);
       showToast('Error al cargar los registros', 'error');
     } finally {
-      setCargandoLista(false);
+      if (pedido === pedidoRef.current) setCargandoLista(false);
     }
-  }, [filtrosEstados]);
+  }, [filtrosEstados, clavePeriodo]);
 
   const cargarMas = async () => {
     if (!ultimoDoc || cargandoMas) return;
+    const pedido = pedidoRef.current;
     setCargandoMas(true);
     try {
       const restricciones = [];
@@ -122,7 +140,9 @@ const CargasConsignacion = () => {
       const q = query(collectionGroup(db, NOMBRE_SUBCOL_DETALLES), ...restricciones);
       const snap = await getDocs(q);
 
-      setRegistros((prev) => [...prev, ...procesarSnap(snap)]);
+      if (pedido !== pedidoRef.current) return;
+      const nuevos = procesarDocs(snap.docs);
+      setRegistros((prev) => [...prev, ...nuevos]);
       setUltimoDoc(snap.docs[snap.docs.length - 1] || null);
       setHayMas(snap.docs.length === TAMANO_PAGINA);
     } catch (error) {
@@ -206,31 +226,8 @@ const CargasConsignacion = () => {
     setRegistros((prev) => combinarItemsActualizados(prev, itemsActualizados));
   };
 
-  const anioActual = new Date().getFullYear().toString();
-  const mesActual = String(new Date().getMonth() + 1).padStart(2, '0');
-
-  const opcionesFechas = useMemo(() => {
-    // Año/mes actuales siempre son opción, aunque aún no haya registros cargados,
-    // para que el select nunca quede en blanco con el valor por defecto.
-    const anios = new Set([anioActual]);
-    const meses = new Set([mesActual]);
-    const dias = new Set();
-
-    registros.forEach(r => {
-      if (r.fecha && r.fecha.includes('-')) {
-        const [yyyy, mm, dd] = r.fecha.split('-');
-        if (yyyy) anios.add(yyyy);
-        if (mm) meses.add(mm);
-        if (dd) dias.add(dd);
-      }
-    });
-
-    return {
-      anios: [...anios].sort((a, b) => b.localeCompare(a)),
-      meses: ordenarMeses(meses),
-      dias: [...dias].sort((a, b) => a.localeCompare(b))
-    };
-  }, [registros, anioActual, mesActual]);
+  const anioActual = obtenerAnioActual();
+  const mesActual = obtenerMesActual();
 
   const opcionesEstados = useMemo(
     () => [...new Set([...ESTADOS_SEMILLA, ...estadosVistos, ...filtrosEstados])].sort(),

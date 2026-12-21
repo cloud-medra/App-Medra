@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   collectionGroup,
   query,
@@ -39,13 +39,10 @@ import {
 import RegistroConsignacionForm from './components/RegistroConsignacionForm';
 import ConsignacionFiltros from './components/ConsignacionFiltros';
 import ConsignacionTable from './components/ConsignacionTable';
-import { ordenarMeses } from '../../../../../utils/ordenarMeses';
+import { leerRegistrosDelMes, periodoDeClave, usePeriodoRegistros } from '../utils/periodoRegistros';
 import { ordenarRegistrosCargas } from '../cargasConsignacion/utils/ordenarRegistrosCargas';
 
 const TAMANO_PAGINA = 150;
-
-const obtenerAnioActual = () => String(new Date().getFullYear());
-const obtenerMesActual = () => String(new Date().getMonth() + 1).padStart(2, '0');
 
 const TAMANO_PAGINA_TABLA = 50;
 
@@ -59,8 +56,9 @@ const RegistroConsignacion = () => {
   const [registroEditando, setRegistroEditando] = useState(null);
 
   const [busqueda, setBusqueda] = useState('');
-  const [filtroAnio, setFiltroAnio] = useState(obtenerAnioActual);
-  const [filtroMes, setFiltroMes] = useState(obtenerMesActual);
+  const {
+    filtroAnio, setFiltroAnio, filtroMes, setFiltroMes, opcionesFechas, clavePeriodo
+  } = usePeriodoRegistros(registros);
   const [filtroDia, setFiltroDia] = useState('');
   const [filtroDespachado, setFiltroDespachado] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
@@ -77,7 +75,10 @@ const RegistroConsignacion = () => {
   // centro='PABELLON'. Ahora se filtra en el cliente por el prefijo real
   // de la ruta ('consignacion_registros/').
   //
-  // OJO: no se puede acotar con un rango de documentId() como en Implantes
+  // Con un mes elegido se lee el mes completo por rango de ruta
+  // (periodoRegistros.js). La paginación es solo para "Mes (Todos)".
+  //
+  // OJO: ahí no se puede acotar con un rango de documentId() como en Implantes
   // porque esta pantalla pagina con orderBy('fechaRegistro','desc') +
   // limit/startAfter, y Firestore exige que el PRIMER orderBy coincida con
   // el campo que tiene el filtro de rango (documentId() en ese caso) — eso
@@ -85,9 +86,22 @@ const RegistroConsignacion = () => {
   const filtrarSoloConsignacion = (docs) =>
     docs.filter((d) => d.ref.path.startsWith(`${COL_BASE}/`));
 
+  // Descarta la respuesta de un período que ya no es el elegido.
+  const pedidoRef = useRef(0);
+
   const cargarPrimeraPagina = useCallback(async () => {
+    const pedido = ++pedidoRef.current;
     setCargandoLista(true);
     try {
+      if (clavePeriodo) {
+        const docs = await leerRegistrosDelMes(db, periodoDeClave(clavePeriodo));
+        if (pedido !== pedidoRef.current) return;
+        setRegistros(filtrarSoloConsignacion(docs).map((d) => ({ id: d.id, ref: d.ref, ...d.data() })));
+        setUltimoDoc(null);
+        setHayMas(false);
+        return;
+      }
+
       const q = query(
         collectionGroup(db, NOMBRE_SUBCOL_DETALLES),
         where('centro', '==', CENTRO_FIJO),
@@ -95,6 +109,7 @@ const RegistroConsignacion = () => {
         limit(TAMANO_PAGINA)
       );
       const snap = await getDocs(q);
+      if (pedido !== pedidoRef.current) return;
 
       const docsConsignacion = filtrarSoloConsignacion(snap.docs);
 
@@ -105,12 +120,13 @@ const RegistroConsignacion = () => {
       console.error('Error al cargar consignacion_registros:', error);
       showToast('Error al cargar los registros', 'error');
     } finally {
-      setCargandoLista(false);
+      if (pedido === pedidoRef.current) setCargandoLista(false);
     }
-  }, []);
+  }, [clavePeriodo]);
 
   const cargarMas = async () => {
     if (!ultimoDoc || cargandoMas) return;
+    const pedido = pedidoRef.current;
     setCargandoMas(true);
     try {
       const q = query(
@@ -121,6 +137,7 @@ const RegistroConsignacion = () => {
         limit(TAMANO_PAGINA)
       );
       const snap = await getDocs(q);
+      if (pedido !== pedidoRef.current) return;
 
       const docsConsignacion = filtrarSoloConsignacion(snap.docs);
 
@@ -298,27 +315,6 @@ const RegistroConsignacion = () => {
       }
     );
   };
-
-  const opcionesFechas = useMemo(() => {
-    const anios = new Set([obtenerAnioActual()]);
-    const meses = new Set([obtenerMesActual()]);
-    const dias = new Set();
-
-    registros.forEach(r => {
-      if (r.fecha && r.fecha.includes('-')) {
-        const [yyyy, mm, dd] = r.fecha.split('-');
-        if (yyyy) anios.add(yyyy);
-        if (mm) meses.add(mm);
-        if (dd) dias.add(dd);
-      }
-    });
-
-    return {
-      anios: [...anios].sort((a, b) => b.localeCompare(a)),
-      meses: ordenarMeses(meses),
-      dias: [...dias].sort((a, b) => a.localeCompare(b))
-    };
-  }, [registros]);
 
   const limpiarFiltros = () => {
     setFiltroAnio('');

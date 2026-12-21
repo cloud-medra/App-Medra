@@ -36,15 +36,19 @@ const anioMasAntiguo = async (coleccion) => {
   }
 };
 
-const contarMeses = async (coleccion, anio) => {
-  const cantidades = await Promise.all(MESES_DEL_ANIO.map((mes) => contar(rangoRutaMesGestiones(coleccion, { anio, mes }))));
+const mismoMes = (mes) => mes;
+
+const contarMeses = async (coleccion, anio, carpetaMes) => {
+  const cantidades = await Promise.all(MESES_DEL_ANIO.map((mes) => contar(rangoRutaMesGestiones(coleccion, { anio, mes: carpetaMes(mes) }))));
   return Object.fromEntries(MESES_DEL_ANIO.map((mes, i) => [mes, cantidades[i]]));
 };
 
 // conteoAnios: { '2026': 297, ... } o null (cargando o falló: el filtro usa
 // los años de respaldo). conteoMeses: { '01': 0, ..., '09': 116, ... } del año
 // `anio`, o null (cargando, falló o sin año: el filtro muestra los 12 meses).
-export const useConteosPeriodosGestiones = (coleccion, anio, { habilitado = true } = {}) => {
+// `carpetaMes` ('09' -> carpeta de la ruta; función estable): Consignación
+// guarda los meses por nombre ('septiembre').
+export const useConteosPeriodosGestiones = (coleccion, anio, { habilitado = true, carpetaMes = mismoMes } = {}) => {
   const [conteoAnios, setConteoAnios] = useState(null);
   const [conteoMesesPorAnio, setConteoMesesPorAnio] = useState({});
   const pedidos = useRef(new Map());
@@ -68,13 +72,13 @@ export const useConteosPeriodosGestiones = (coleccion, anio, { habilitado = true
   // Conteo por mes de un año: una vez por año mientras la pantalla esté abierta.
   const mesesDe = useCallback((anioPedido) => {
     if (!pedidos.current.has(anioPedido)) {
-      const pedido = contarMeses(coleccion, anioPedido)
+      const pedido = contarMeses(coleccion, anioPedido, carpetaMes)
         .then((conteo) => { setConteoMesesPorAnio((prev) => ({ ...prev, [anioPedido]: conteo })); return conteo; })
         .catch((error) => { pedidos.current.delete(anioPedido); throw error; });
       pedidos.current.set(anioPedido, pedido);
     }
     return pedidos.current.get(anioPedido);
-  }, [coleccion]);
+  }, [coleccion, carpetaMes]);
 
   useEffect(() => {
     if (!habilitado || !/^\d{4}$/.test(anio || '')) return;

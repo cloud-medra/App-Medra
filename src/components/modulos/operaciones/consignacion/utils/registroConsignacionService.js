@@ -66,6 +66,9 @@ const NOMBRES_MESES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
 ];
 
+// '01'..'12' -> carpeta del mes en la ruta ('enero'..'diciembre').
+export const carpetaDeMes = (mes) => NOMBRES_MESES[Number(mes) - 1];
+
 // 'YYYY-MM-DD' -> claves de carpeta { anio, nombreMes, dia }.
 export const descomponerFecha = (fechaStr) => {
   if (!fechaStr || !fechaStr.includes('-')) return null;

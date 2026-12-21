@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.11',
+    fecha: '2026-12-21',
+    cambios: [
+      'Consignación → Registros y Cargas: el filtro de mes ahora muestra todos los meses que tienen registros (antes podía aparecer solo el mes actual) y, al elegir uno, se carga completo.',
+    ],
+  },
+  {
     version: '1.0.10',
     fecha: '2026-12-18',
     cambios: [
