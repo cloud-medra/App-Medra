@@ -49,7 +49,13 @@ const FormularioRespaldo = ({ modulo = 'implantes', iniciales = [], onCerrar, on
     setFilas((prev) => prev.map((f) => (f.clave === clave ? { ...f, [campo]: valor } : f)));
     setErrores((prev) => ({ ...prev, [clave]: { ...(prev[clave] || {}), [campo]: undefined } }));
   };
-  const agregar = (files) => setFilas((prev) => [...prev, ...Array.from(files || []).map((file) => nuevaFila({ file }))]);
+  // Copia los File AHORA: el onChange limpia el input (value = '') y el
+  // navegador vacía ese mismo FileList; si la copia se hiciera dentro del
+  // updater de setFilas (que React ejecuta después), no llegaría ningún archivo.
+  const agregar = (files) => {
+    const nuevas = Array.from(files || []).map((file) => nuevaFila({ file }));
+    if (nuevas.length) setFilas((prev) => [...prev, ...nuevas]);
+  };
   const quitar = (clave) => setFilas((prev) => prev.filter((f) => f.clave !== clave));
   const aplicarFechaATodas = () => {
     if (!fechaComun) return;
