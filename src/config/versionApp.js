@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.12',
+    fecha: '2026-12-24',
+    cambios: [
+      'Implantes y Hemodinamia → Respaldo de documentos: al subir documentos, los PDF elegidos con “Agregar PDF” ahora aparecen en el formulario y se pueden guardar (antes no pasaba nada).',
+    ],
+  },
+  {
     version: '1.0.11',
     fecha: '2026-12-21',
     cambios: [
