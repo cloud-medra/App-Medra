@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import ExcelJS from 'exceljs';
-import { construirLibro, COLUMNAS_CARGADOS, H } from './libroRespaldo.js';
+import {
+  construirLibro, COLUMNAS_CARGADOS, COLUMNAS_ITEMS, VISTA_CARGA, I, H, CELDAS_LIBRO, CELDAS_NUEVO_MES, MENSAJES_LIBRO, nombreLibroMes,
+  MARCAS_CAMBIO,
+} from './libroRespaldo.js';
 import { filasDesdeGestiones, catalogoReferencias, datosPlantilla, TAMANO_PLANTILLA, MINIMO_CATALOGOS } from './datosRespaldo.js';
 
-const HOJAS = ['Instrucciones', 'Gestiones', 'Ítems', 'Cargados', 'Solicitud Implantes', 'Resumen', 'Reporte Info', 'Códigos', 'Empresas', 'Centros', 'Recargos',
+const HOJAS = ['Instrucciones', 'Nuevo mes', 'Gestiones', 'Ítems', 'Cargados', 'Solicitud Implantes', 'Resumen', 'Reporte Info', 'Códigos', 'Empresas', 'Centros', 'Recargos',
   'Previsiones', 'Convenios', 'Catálogos'];
 
 const releer = async (libro) => {
@@ -27,18 +30,41 @@ describe('plantilla', () => {
     const g = libro.getWorksheet('Gestiones');
     expect(g.getCell('A3').value.formula).toContain('TEXT(MONTH(C3),"00")');
     expect(libro.getWorksheet('Ítems').getCell('A3').value).toBe(1);
-    // El botón "Mover cargados" va en Ítems: A1:B1 de Ítems libres (ayuda en
+    // El botón "Mover cargados" va en Ítems: A1:D1 de Ítems libres (ayuda en
     // nota) y Gestiones con su fila de ayuda normal.
-    expect(g.getCell('A1').value).toContain('admisión|empresa|AAAA-MM-DD');
+    expect(g.getCell('A2').note).toContain('admisión|empresa|AAAA-MM-DD');
     const hojaItems = libro.getWorksheet('Ítems');
-    expect(hojaItems.getCell('A1').value).toBeNull();
-    expect(hojaItems.getCell('B1').value).toBeNull();
-    expect(hojaItems.getCell('B2').note).toContain('Gestión a la que pertenece');
+    expect(['A1', 'B1', 'C1', 'D1'].map((c) => hojaItems.getCell(c).value)).toEqual([null, null, null, null]);
+    expect(hojaItems.getCell('B2').note).toContain('de la CLAVE');
+
+    // Vista de carga al inicio (Ítems y Cargados), congelada y en verde.
+    expect(hojaItems.getRow(2).values.slice(1, 8)).toEqual(VISTA_CARGA);
+    expect(VISTA_CARGA).toEqual(['N° línea', 'Admisión', 'Fecha', 'Código', 'Cantidad', 'Venta', 'Estado carga']);
+    expect(hojaItems.views[0]).toMatchObject({ state: 'frozen', xSplit: 7, ySplit: 2 });
+    expect(hojaItems.getCell('G2').fill.fgColor.argb).toBe('FFC6E0B4');
+    expect(hojaItems.getCell('H2').value).toBe('CLAVE');
+    expect(hojaItems.getCell('H2').fill.fgColor.argb).not.toBe('FFC6E0B4');
+    // Admisión y Fecha salen de la CLAVE (bloqueadas; Fecha como fecha).
+    expect(hojaItems.getCell('B3').value.formula).toBe('IF(H3="","",IFERROR(LEFT(H3,FIND("|",H3)-1),""))');
+    expect(hojaItems.getCell('C3').value.formula).toBe('IF(H3="","",IFERROR(DATE(LEFT(RIGHT(H3,10),4),MID(RIGHT(H3,10),6,2),RIGHT(RIGHT(H3,10),2)),""))');
+    expect(hojaItems.getCell('C3').numFmt).toBe('dd-mm-yyyy');
+    expect(['B3', 'C3', 'D3', 'F3'].map((c) => bloqueada(hojaItems.getCell(c)))).toEqual([true, true, true, true]);
+    expect(['E3', 'G3'].map((c) => bloqueada(hojaItems.getCell(c)))).toEqual([false, false]);
+    // Código real: el del catálogo en toda línea; Código sigue con "No lleva OC".
+    expect(hojaItems.getCell(`${I.codigoReal}2`).value).toBe('Código real');
+    expect(hojaItems.getCell(`${I.codigoReal}3`).value.formula).toBe(`IF(OR(AB3="",AG3=""),"",INDEX('Códigos'!$B$3:$B$${2 + MINIMO_CATALOGOS.referencias},AG3)&"")`);
+    expect(hojaItems.getCell('D3').value.formula).toContain('No lleva OC');
+    // Las letras de las fórmulas salen de la posición: cada título una vez.
+    expect(new Set(COLUMNAS_ITEMS.map((col) => col.titulo)).size).toBe(COLUMNAS_ITEMS.length);
+    expect(COLUMNAS_ITEMS.map((col) => col.l).slice(0, 8)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
 
     // Códigos: columnas del CSV de Códigos Maestros (con ESTADO) desde la B.
     const r = libro.getWorksheet('Códigos');
-    expect(r.getRow(2).values.slice(1)).toEqual(['Clave búsqueda', 'CODIGO', 'REFERENCIA', 'DESCRIPTOR_EMPRESA', 'EMPRESA', 'TIPO', 'SEGMENTO', 'CLASE',
-      'DESCRIPTOR_AUTO', 'PRECIO_NETO', 'CX', 'OBSERVACION', 'REGISTRADO_POR', 'ESTADO', 'Referencia usable', 'Veces repetida']);
+    const datosCodigos = ['CODIGO', 'REFERENCIA', 'DESCRIPTOR_EMPRESA', 'EMPRESA', 'TIPO', 'SEGMENTO', 'CLASE',
+      'DESCRIPTOR_AUTO', 'PRECIO_NETO', 'CX', 'OBSERVACION', 'REGISTRADO_POR', 'ESTADO'];
+    // Después de los datos: las automáticas, las marcas de cambio y lo original (oculto).
+    expect(r.getRow(2).values.slice(1)).toEqual(['Clave búsqueda', ...datosCodigos, 'Referencia usable', 'Veces repetida',
+      'CAMBIO', 'FECHA CAMBIO', ...datosCodigos.map((t) => `orig: ${t}`)]);
     const ultimaRef = 2 + MINIMO_CATALOGOS.referencias;
     // Las inactivas quedan fuera de la búsqueda.
     expect(r.getCell(`A${ultimaRef}`).value.formula).toContain(`UPPER(TRIM(N${ultimaRef}))<>"INACTIVO"`);
@@ -49,7 +75,7 @@ describe('plantilla', () => {
 
     // Empresas: hoja propia, desplegable de Gestiones.
     const e = libro.getWorksheet('Empresas');
-    expect(e.getRow(2).values.slice(1)).toEqual(['NOMBRE', 'RUT', 'ESTADO']);
+    expect(e.getRow(2).values.slice(1, 4)).toEqual(['NOMBRE', 'RUT', 'ESTADO']);
     expect(bloqueada(e.getCell('A3'))).toBe(false);
     expect(g.dataValidations.find('D3')).toMatchObject({ type: 'list', formulae: [`'Empresas'!$A$3:$A$${2 + MINIMO_CATALOGOS.empresas}`] });
 
@@ -81,23 +107,30 @@ describe('plantilla', () => {
 
     // Centros y Recargos: hojas propias, vacías, con las columnas de su exportación.
     const cen = libro.getWorksheet('Centros');
-    expect(cen.getRow(2).values.slice(1)).toEqual(['NOMBRE', 'COMENTARIO', 'ESTADO', 'USAR_EN_GESTIONES']);
+    expect(cen.getRow(2).values.slice(1, 5)).toEqual(['NOMBRE', 'COMENTARIO', 'ESTADO', 'USAR_EN_GESTIONES']);
     expect(bloqueada(cen.getCell('A3'))).toBe(false);
     expect(g.dataValidations.find('H3')).toMatchObject({ type: 'list', formulae: [`'Centros'!$A$3:$A$${2 + MINIMO_CATALOGOS.centros}`] });
     const rec = libro.getWorksheet('Recargos');
-    expect(rec.getRow(2).values.slice(1)).toEqual(['DESDE', 'HASTA', 'VECES COSTO', 'COMENTARIO', 'ESTADO']);
+    expect(rec.getRow(2).values.slice(1, 6)).toEqual(['DESDE', 'HASTA', 'VECES COSTO', 'COMENTARIO', 'ESTADO']);
     expect(bloqueada(rec.getCell('E52'))).toBe(false);
     // Veces costo y venta leen la hoja Recargos (por desde-hasta, sin los INACTIVOS).
     const it3 = libro.getWorksheet('Ítems');
-    expect(it3.getCell('AH3').value.formula).toContain(`COUNTIFS('Recargos'!$A$3:$A$52,"<="&M3,'Recargos'!$B$3:$B$52,">="&M3`);
-    expect(it3.getCell('AH3').value.formula).toContain(`'Recargos'!$E$3:$E$52,"<>INACTIVO"`);
-    expect(it3.getCell('R3').value.formula).toContain(`SUMIFS('Recargos'!$C$3:$C$52`);
-    expect(it3.getCell('T3').value.formula).toBe('IF(Y3="","",M3*R3*G3)');
+    expect(it3.getCell('AK3').value.formula).toContain(`COUNTIFS('Recargos'!$A$3:$A$52,"<="&Q3,'Recargos'!$B$3:$B$52,">="&Q3`);
+    expect(it3.getCell('AK3').value.formula).toContain(`'Recargos'!$E$3:$E$52,"<>INACTIVO"`);
+    expect(it3.getCell('V3').value.formula).toContain(`SUMIFS('Recargos'!$C$3:$C$52`);
+    expect(it3.getCell('F3').value.formula).toBe('IF(AB3="","",Q3*V3*E3)');
+    // Gestiones lee de Ítems la CLAVE, el total y los auxiliares por su letra nueva.
+    expect(g.getCell('R4').value.formula).toBe(`IF(A4="","",COUNTIF('Ítems'!$H$3:$H$${2 + TAMANO_PLANTILLA.itemsLibres},A4))`);
+    expect(g.getCell('S4').value.formula).toContain(`'Ítems'!$W$3:$W$`);
 
     // Cargados: vacía, con las columnas que escribe la macro, protegida.
     const carg = libro.getWorksheet('Cargados');
     expect(carg.getRow(2).values.slice(1)).toEqual(COLUMNAS_CARGADOS.map((col) => col.titulo));
-    expect(COLUMNAS_CARGADOS).toHaveLength(44); // C_COLUMNAS en macros/ModContingencia.bas
+    expect(COLUMNAS_CARGADOS).toHaveLength(45);
+    expect(COLUMNAS_CARGADOS.slice(0, 7).map((col) => col.titulo)).toEqual(['N° línea (original)', ...VISTA_CARGA.slice(1)]);
+    expect(COLUMNAS_CARGADOS.map((col) => col.titulo)).toContain('Código real');
+    expect(carg.views[0]).toMatchObject({ state: 'frozen', xSplit: 7, ySplit: 2 });
+    expect(carg.getCell('G2').fill.fgColor.argb).toBe('FFC6E0B4');
     expect(carg.getCell('A3').value).toBeNull();
     expect(carg.sheetProtection).toMatchObject({ sheet: true, autoFilter: true });
 
@@ -106,8 +139,12 @@ describe('plantilla', () => {
     expect(textos).toContain('Habilitar contenido');
     expect(textos).toContain('"Mover cargados"');
     expect(textos).toContain('"Devolver a pendientes"');
-    expect(textos).toContain('hoja Recargos, celda A3');
-    expect(textos).toContain('hoja Centros, celda A3');
+    // Dónde pegar cada catálogo y en qué orden.
+    expect(textos).toContain('PEGAR LOS CATÁLOGOS');
+    expect(textos).toContain('Recargos → celda A3: DESDE, HASTA, VECES COSTO, COMENTARIO, ESTADO');
+    expect(textos).toContain('Centros → celda A3: NOMBRE, COMENTARIO, ESTADO, USAR_EN_GESTIONES');
+    expect(textos).toContain('Códigos → celda B3: CODIGO, REFERENCIA');
+    expect(textos).toContain('FIJAR CATÁLOGOS COMO BASE');
     // Pasos para bloquear el proyecto VBA a mano (Excel no lo permite por automatización).
     expect(textos).toContain('"Bloquear proyecto para visualización"');
     expect(textos.toLowerCase()).not.toContain('fibra');
@@ -130,8 +167,8 @@ describe('plantilla', () => {
     expect(['A3', 'B3', 'C3', 'E3'].map((c) => libro.getWorksheet('Recargos').getCell(c).value)).toEqual([0, 50000, 2, 'ACTIVO']);
     const ins = libro.getWorksheet('Instrucciones');
     expect(ins.getColumn('A').values.filter(Boolean).join('\n')).toContain('Códigos: 1 cargadas del archivo registros_con_codigo_2026-11-23.csv (exportado el 2026-11-23)');
-    expect(ins.getCell('B3').value.toISOString()).toBe('2026-11-23T00:00:00.000Z');
-    expect(bloqueada(ins.getCell('B3'))).toBe(false);
+    expect(ins.getCell('B4').value.toISOString()).toBe('2026-11-23T00:00:00.000Z');
+    expect(bloqueada(ins.getCell('B4'))).toBe(false);
   });
 
   it('autocompleta desde Reporte Info, deja escribir encima y avisa', async () => {
@@ -218,8 +255,153 @@ describe('plantilla', () => {
     expect(bas).not.toMatch(/Documentos/);
   });
 
+  it('plantilla base: sin mes, no deja registrar y tiene la hoja Nuevo mes', async () => {
+    const libro = await releer((await construirLibro(datosPlantilla('x'))).libro);
+    const g = libro.getWorksheet('Gestiones');
+    const cat = libro.getWorksheet('Catálogos');
+    // Mes del libro vacío; meses en J.
+    expect(cat.getCell(CELDAS_LIBRO.anio).value).toBeNull();
+    expect(cat.getCell(CELDAS_LIBRO.mes).value).toBeNull();
+    expect([cat.getCell('J3').value, cat.getCell('J13').value]).toEqual(['ENERO', 'NOVIEMBRE']);
+    // Admisión y Fecha exigen un mes: la base rechaza todo, con su mensaje.
+    const vB = g.dataValidations.find('B3');
+    const vC = g.dataValidations.find('C10');
+    expect(vB.formulae[0]).toMatch(/^AND\(NOT\(N\('Catálogos'!\$K\$3\)=0\),AND\(ISNUMBER/);
+    expect(vC.formulae[0]).toBe("AND(NOT(N('Catálogos'!$K$3)=0),ISNUMBER(C3),YEAR(C3)='Catálogos'!$K$3,MONTH(C3)='Catálogos'!$L$3)");
+    expect([vB.error, vC.error]).toEqual([MENSAJES_LIBRO.base, MENSAJES_LIBRO.base]);
+    expect(vC.errorStyle).toBe('stop');
+    // Sin 'Omitir blancos': si no, Excel no valida con el mes vacío.
+    expect([vB.allowBlank, vC.allowBlank].map(Boolean)).toEqual([false, false]);
+    // Rótulo del libro (A1:D1) y alerta de fecha fuera del mes.
+    expect(g.getCell('A1').value.formula).toContain('PLANTILLA BASE (sin mes)');
+    expect(g.getCell('A1').value.formula).toContain("\"LIBRO \"&'Catálogos'!$M$3");
+    expect(g.getCell('AE3').value.formula).toContain('Fecha fuera del mes del libro (es de "&INDEX(\'Catálogos\'!$J$3:$J$14,MONTH(C3))');
+    expect(g.conditionalFormattings.some((cf) => cf.ref.startsWith('C3:') && cf.rules[0].formulae[0].includes("YEAR(C3)<>'Catálogos'!$K$3"))).toBe(true);
+    // Nuevo mes: año y mes editables, con validación; el resto protegido.
+    const nm = libro.getWorksheet('Nuevo mes');
+    expect([CELDAS_NUEVO_MES.anio, CELDAS_NUEVO_MES.mes].map((c) => bloqueada(nm.getCell(c)))).toEqual([false, false]);
+    expect(nm.dataValidations.find('B6')).toMatchObject({ type: 'whole', formulae: [1, 12] });
+    expect(nm.getCell('B7').value.formula).toContain('"respaldo_implantes_"&B5&"-"&TEXT(B6,"00")&".xlsm"');
+    expect(nm.sheetProtection).toMatchObject({ sheet: true });
+    // Instrucciones: el mes del libro arriba y cómo crear el libro.
+    const ins = libro.getWorksheet('Instrucciones');
+    expect(ins.getCell('A2').value.formula).toContain('PLANTILLA BASE (sin mes)');
+    const textos = ins.getColumn('A').values.filter((v) => typeof v === 'string').join('\n');
+    expect(textos).toContain('CÓMO SE TRABAJA MES A MES');
+    expect(textos).toContain('a fin de mes, desde el libro actual, cree el libro del mes siguiente'.replace('a fin', 'A fin'));
+    expect(textos).toContain('ACTUALIZAR REPORTE INFO');
+    expect(textos).toContain('AGREGAR O CORREGIR CATÁLOGOS');
+    expect(textos).toContain('"Crear libro del mes"');
+  });
+
+  it('con mes (modo con datos del sistema): escribe año y mes y el mensaje del mes', async () => {
+    const datos = { ...datosPlantilla('x'), libroMes: { anio: 2026, mes: 11 } };
+    const libro = await releer((await construirLibro(datos)).libro);
+    const cat = libro.getWorksheet('Catálogos');
+    expect([cat.getCell('K3').value, cat.getCell('L3').value]).toEqual([2026, 11]);
+    expect(cat.getCell('M3').value.formula).toBe('IF(N(K3)=0,"",INDEX($J$3:$J$14,L3)&" "&K3)');
+    const g = libro.getWorksheet('Gestiones');
+    expect(nombreLibroMes({ anio: 2026, mes: 11 })).toBe('NOVIEMBRE 2026');
+    expect(g.dataValidations.find('C3').error).toBe('Este libro es de NOVIEMBRE 2026. Registra esta gestión en el libro del mes de su fecha (respaldo_implantes_AAAA-MM.xlsm).');
+    expect(g.dataValidations.find('B3').error).toBe(MENSAJES_LIBRO.admision);
+  });
+
+  it('la macro usa las mismas celdas y mensajes del libro del mes', () => {
+    const bas = fs.readFileSync(new URL('./macros/ModContingencia.bas', import.meta.url), 'utf8');
+    const constante = (nombre) => bas.match(new RegExp(`Private Const ${nombre} As String = "([^"]*)"`))[1];
+    expect([constante('LIBRO_ANIO'), constante('LIBRO_MES')]).toEqual([CELDAS_LIBRO.anio, CELDAS_LIBRO.mes]);
+    expect([constante('NM_ANIO'), constante('NM_MES')]).toEqual([CELDAS_NUEVO_MES.anio, CELDAS_NUEVO_MES.mes]);
+    expect([constante('HOJA_CATALOGOS'), constante('HOJA_NUEVO_MES')]).toEqual([H.C, H.NM]);
+    expect(constante('MSJ_ADMISION')).toBe(MENSAJES_LIBRO.admision);
+    expect(constante('MSJ_FECHA').replace('{MES}', 'OCTUBRE 2026')).toBe(MENSAJES_LIBRO.fecha('OCTUBRE 2026'));
+    expect(constante('MESES').split(',')[9]).toBe('OCTUBRE');
+    // Las validaciones de Excel aceptan hasta 255 caracteres.
+    expect(MENSAJES_LIBRO.fecha('SEPTIEMBRE 2026').length).toBeLessThanOrEqual(255);
+    expect(MENSAJES_LIBRO.base.length).toBeLessThanOrEqual(255);
+  });
+
+  it('marca los cambios en Códigos, Empresas y Recargos contra lo original', async () => {
+    const datos = datosPlantilla('x', {
+      catalogos: {
+        codigos: [{ codigo: '000123', referencia: 'REF-1', empresa: 'A', precio: 15000, tipo: 'COTIZACION' }],
+        empresas: [{ nombre: 'A', rut: '1-9', estado: 'ACTIVO' }],
+        recargos: [{ desde: 0, hasta: 50000, vecesCosto: 2, estado: 'ACTIVO' }],
+      },
+    });
+    const libro = await releer((await construirLibro(datos)).libro);
+    const r = libro.getWorksheet('Códigos');
+    // Lo original queda en columnas ocultas, una por dato (sin convertir a texto).
+    expect(['S3', 'T3', 'V3', 'W3', 'AA3', 'AE3'].map((c) => r.getCell(c).value)).toEqual(['000123', 'REF-1', 'A', 'COTIZACION', 15000, 'ACTIVO']);
+    expect(r.getColumn('S').hidden).toBe(true);
+    expect(r.getColumn('Q').hidden).toBe(false);
+    expect(r.getCell('S4').value).toBeNull();
+    expect(r.getCell('Q3').value.formula).toBe('IF(COUNTA(B3:N3)=0,IF(COUNTA(S3:AE3)=0,"","BORRADO"),IF(COUNTA(S3:AE3)=0,"NUEVO",IF(OR(B3<>S3,C3<>T3,D3<>U3,E3<>V3,F3<>W3,G3<>X3,H3<>Y3,I3<>Z3,J3<>AA3,K3<>AB3,L3<>AC3,M3<>AD3,N3<>AE3),"MODIFICADO","")))');
+    // Todas las filas preparadas: una fila nueva al final también se marca.
+    const ultima = 2 + MINIMO_CATALOGOS.referencias;
+    expect(r.getCell(`Q${ultima}`).value.formula).toContain(`COUNTA(B${ultima}:N${ultima})`);
+    expect(r.getCell(`R${ultima}`).numFmt).toBe('dd-mm-yyyy');
+    // Datos editables; marcas, original y fórmulas bloqueadas y ocultas.
+    expect(['B3', 'J3', 'N3', `C${ultima}`].map((c) => bloqueada(r.getCell(c)))).toEqual([false, false, false, false]);
+    expect(['A3', 'O3', 'Q3', 'R3', 'S3'].map((c) => bloqueada(r.getCell(c)))).toEqual([true, true, true, true, true]);
+    expect(r.getCell('Q3').protection.hidden).toBe(true);
+    const e = libro.getWorksheet('Empresas');
+    expect(e.getRow(2).values.slice(1)).toEqual(['NOMBRE', 'RUT', 'ESTADO', 'CAMBIO', 'FECHA CAMBIO', 'orig: NOMBRE', 'orig: RUT', 'orig: ESTADO']);
+    expect(e.getCell('F3').value).toBe('A');
+    expect(e.getCell('D3').value.formula).toContain('OR(A3<>F3,B3<>G3,C3<>H3)');
+    const rec = libro.getWorksheet('Recargos');
+    expect(rec.getRow(2).values.slice(1, 8)).toEqual(['DESDE', 'HASTA', 'VECES COSTO', 'COMENTARIO', 'ESTADO', 'CAMBIO', 'FECHA CAMBIO']);
+    expect(['H3', 'I3', 'J3'].map((c) => rec.getCell(c).value)).toEqual([0, 50000, 2]);
+    // Centros también (lo fija el botón); Previsiones y Convenios, sin marcas.
+    expect(libro.getWorksheet('Centros').getRow(2).values.slice(1, 7)).toEqual(['NOMBRE', 'COMENTARIO', 'ESTADO', 'USAR_EN_GESTIONES', 'CAMBIO', 'FECHA CAMBIO']);
+    expect(libro.getWorksheet('Previsiones').getCell('D2').value).toBeNull();
+    expect(Object.keys(MARCAS_CAMBIO)).toEqual(['Códigos', 'Empresas', 'Centros', 'Recargos']);
+    // A1 de Códigos queda para el botón "Fijar catálogos como base".
+    expect(r.getCell('A1').value).toBeNull();
+    expect(r.getCell('B1').value).toContain('PEGAR LOS CATÁLOGOS');
+  });
+
+  it('la macro de las marcas usa las mismas columnas', () => {
+    const bas = fs.readFileSync(new URL('./macros/ModContingencia.bas', import.meta.url), 'utf8');
+    const marcas = bas.match(/Private Const MARCAS As String = "([^"]*)"/)[1];
+    const n = (l) => [...l].reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0);
+    const esperado = Object.entries(MARCAS_CAMBIO).map(([hoja, m]) => [hoja, n(m.desde), n(m.hasta), n(m.cambio), n(m.fecha)].join(':')).join('|');
+    expect(marcas).toBe(esperado);
+    const ps1 = fs.readFileSync(new URL('./macros/armarXlsm.ps1', import.meta.url), 'utf8');
+    expect(ps1).toContain('Workbook_SheetChange');
+    expect(ps1).toContain('RegistrarCambioCatalogo Sh, Target');
+    expect(ps1).toContain('RemovePersonalInformation = $false');
+    // Botón que fija lo actual como original, con la confirmación pedida.
+    expect(bas).toContain('"btnFijarCatalogos", "Fijar catálogos como base", "FijarCatalogosBase"');
+    expect(bas).toContain('MsgBox("Se reiniciarán todas las marcas de cambio. ¿Continuar?"');
+  });
+
   it('los nombres de hoja coinciden con los que usan las macros', () => {
     expect([H.G, H.I, H.CARG]).toEqual(['Gestiones', 'Ítems', 'Cargados']);
+  });
+
+  it('cada título que busca la macro existe en Ítems o en Cargados', () => {
+    const bas = fs.readFileSync(new URL('./macros/ModContingencia.bas', import.meta.url), 'utf8');
+    const constante = (nombre) => bas.match(new RegExp(`Private Const ${nombre} As String = "([^"]*)"`))[1];
+    const titulosItems = new Set(COLUMNAS_ITEMS.map((c) => c.titulo));
+    const titulosCargados = new Set(COLUMNAS_CARGADOS.map((c) => c.titulo));
+    // Ítems: celdas que se escriben y las que lee Col(ti, "...").
+    const deItems = [
+      ...constante('I_ENTRADAS').split('|'),
+      ...constante('C_DESDE_ITEMS').split('|').map((p) => p.split('>')[1]),
+      ...[...bas.matchAll(/Col\(ti, "([^"]+)"\)/g)].map((m) => m[1]),
+    ];
+    expect(deItems.filter((t) => !titulosItems.has(t))).toEqual([]);
+    // Cargados: lo que llega desde Ítems y desde Gestiones, y lo que se lee al devolver.
+    const deCargados = [
+      ...constante('C_DESDE_ITEMS').split('|').map((p) => p.split('>')[0]),
+      ...constante('G_DESDE_CARGADOS').split('|').map((p) => p.split(':')[1]),
+      ...[...bas.matchAll(/Col\(tc, "([^"]+)"\)/g)].map((m) => m[1]),
+      'Movido el', 'Movido por', 'Estado gestión',
+    ];
+    expect(deCargados.filter((t) => !titulosCargados.has(t))).toEqual([]);
+    // Toda columna de Cargados tiene de dónde salir.
+    const conOrigen = new Set(deCargados);
+    expect(COLUMNAS_CARGADOS.map((c) => c.titulo).filter((t) => !conOrigen.has(t))).toEqual([]);
   });
 });
 
@@ -248,7 +430,7 @@ describe('construirLibro', () => {
     const { libro, filas } = await armar();
     expect(libro.worksheets.map((h) => h.name)).toEqual(HOJAS);
     expect(filas).toEqual({ ultimaGestion: 3 + 1 + 5 - 1, ultimaItem: 3 + 1 + 6 - 1 });
-    expect(libro.getWorksheet('Instrucciones').getCell('A4').value).toContain('Catálogo de referencias actualizado al: 23-11-2026 10:00');
+    expect(libro.getWorksheet('Instrucciones').getCell('A5').value).toContain('Catálogo de referencias actualizado al: 23-11-2026 10:00');
   });
 
   it('la fila del sistema es una foto bloqueada; la libre trae fórmulas y se escribe', async () => {
@@ -269,12 +451,14 @@ describe('construirLibro', () => {
 
     const it_ = libro.getWorksheet('Ítems');
     expect(it_.getCell('A3').value).toBe(1);
-    expect(it_.getCell('L3').value).toBe('10'); // código guardado, no fórmula
+    expect(it_.getCell('D3').value).toBe('10'); // código guardado, no fórmula
+    expect(it_.getCell('M3').value).toBe('10'); // código real = el guardado
+    expect(it_.getCell('B3').value.formula).toContain('FIND("|",H3)');
     expect(it_.getCell('A4').value).toBe(2); // las libres siguen la numeración
-    expect(it_.getCell('L4').value.formula).toContain('No lleva OC');
-    expect(it_.getCell('AD4').value.formula).toContain('MATCH');
-    expect(it_.getColumn('AD').hidden).toBe(true);
-    expect(it_.getCell('F4').protection?.locked ?? true).toBe(false);
+    expect(it_.getCell('D4').value.formula).toContain('No lleva OC');
+    expect(it_.getCell('AG4').value.formula).toContain('MATCH');
+    expect(it_.getColumn('AG').hidden).toBe(true);
+    expect(it_.getCell('L4').protection?.locked ?? true).toBe(false);
   });
 
   it('en las filas del sistema deja cambiar solo los campos acordados y guarda el original', async () => {
@@ -296,18 +480,21 @@ describe('construirLibro', () => {
 
     const it_ = libro.getWorksheet('Ítems');
     // Línea normal: Cantidad, Lote, Vencimiento y Estado carga.
-    expect(['G3', 'H3', 'I3', 'J3'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, false, false, false]);
-    expect(['F3', 'L3', 'M3', 'E3'].map((c) => bloqueada(it_.getCell(c)))).toEqual([true, true, true, true]);
-    expect(it_.getCell('AL3').value).toBe(2);
-    expect(it_.getCell('AM3').value).toBe('L1');
-    expect(it_.getCell('AO3').value).toBe('CARGADO');
-    expect(it_.getCell('AK3').value.formula).toBe('IF(OR(G3<>AL3,H3<>AM3,I3<>AN3,J3<>AO3),"SÍ","NO")');
-    expect(it_.getCell('S3').value.formula).toBe('IF(J3="SIN CARGO",0,M3*G3)');
+    // Cantidad (E), Lote (N), Vencimiento (O) y Estado carga (G).
+    expect(['E3', 'N3', 'O3', 'G3'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, false, false, false]);
+    expect(['L3', 'D3', 'Q3', 'K3'].map((c) => bloqueada(it_.getCell(c)))).toEqual([true, true, true, true]);
+    expect(it_.getCell('AO3').value).toBe(2);
+    expect(it_.getCell('AP3').value).toBe('L1');
+    expect(it_.getCell('AR3').value).toBe('CARGADO');
+    expect(it_.getCell('AN3').value.formula).toBe('IF(OR(E3<>AO3,G3<>AR3,N3<>AP3,O3<>AQ3),"SÍ","NO")');
+    expect(it_.getCell('W3').value.formula).toBe('IF(G3="SIN CARGO",0,Q3*E3)');
+    expect(it_.getCell('F3').value.formula).toBe('IF(G3="SIN CARGO",0,Q3*V3*E3)');
     // PAD PADRE: solo Cantidad. Sin código: todo salvo Estado carga.
-    expect(['G4', 'H4', 'I4', 'J4'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, true, true, true]);
-    expect(['G5', 'H5', 'I5', 'J5'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, false, false, true]);
+    expect(['E4', 'N4', 'O4', 'G4'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, true, true, true]);
+    expect(['E5', 'N5', 'O5', 'G5'].map((c) => bloqueada(it_.getCell(c)))).toEqual([false, false, false, true]);
     // El filtro llega hasta MODIFICADO (después de las auxiliares ocultas).
-    expect(JSON.stringify(it_.autoFilter)).toContain('AK2');
+    expect(I.modificado).toBe('AN');
+    expect(JSON.stringify(it_.autoFilter)).toContain('AN2');
   });
 
   it('valida con listas de los catálogos y protege las hojas', async () => {
@@ -315,8 +502,10 @@ describe('construirLibro', () => {
     const g = libro.getWorksheet('Gestiones');
     const it_ = libro.getWorksheet('Ítems');
     expect(g.dataValidations.find('D4')).toMatchObject({ type: 'list', formulae: ["'Empresas'!$A$3:$A$302"] });
-    expect(it_.dataValidations.find('B5')).toMatchObject({ type: 'list', formulae: ["'Gestiones'!$A$3:$A$8"] });
-    expect(it_.dataValidations.find('F5')).toMatchObject({ type: 'list', errorStyle: 'warning' });
+    expect(it_.dataValidations.find('H5')).toMatchObject({ type: 'list', formulae: ["'Gestiones'!$A$3:$A$8"] });
+    expect(it_.dataValidations.find('L5')).toMatchObject({ type: 'list', errorStyle: 'warning' });
+    expect(it_.dataValidations.find('E5')).toMatchObject({ type: 'decimal' });
+    expect(it_.dataValidations.find('G5')).toMatchObject({ type: 'list' });
     expect(g.sheetProtection).toMatchObject({ sheet: true, autoFilter: true });
     expect(g.sheetProtection.sort).toBeFalsy();
     expect(g.views[0]).toMatchObject({ state: 'frozen', ySplit: 2, xSplit: 2 });
