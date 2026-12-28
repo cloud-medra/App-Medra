@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.15',
+    fecha: '2026-12-28',
+    cambios: [
+      'Decoración de Año Nuevo: las esferas y estrellas de la pantalla de inicio de sesión ahora son más grandes y se distinguen mejor.',
+    ],
+  },
+  {
     version: '1.0.14',
     fecha: '2026-12-28',
     cambios: [

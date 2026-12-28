@@ -32,10 +32,10 @@ const DESTELLOS = [
 // Colgantes: posición (%), largo del hilo (px), tamaño (px) y forma. Más
 // cortos en el centro de cada mitad, donde van el logo y el título.
 const COLGANTES = [
-  [3, 46, 15, 'estrella'], [7, 26, 8, 'esfera'], [11, 24, 11, 'estrella'], [16, 18, 9, 'esfera'],
-  [24, 14, 11, 'estrella'], [34, 18, 8, 'esfera'], [40, 40, 13, 'estrella'], [45, 22, 9, 'esfera'],
-  [54, 16, 11, 'estrella'], [63, 12, 8, 'esfera'], [73, 18, 12, 'estrella'], [83, 14, 8, 'esfera'],
-  [93, 36, 14, 'estrella'], [97, 26, 9, 'esfera'],
+  [3, 48, 18, 'estrella'], [7.5, 22, 20, 'esfera'], [12, 12, 13, 'estrella'], [17, 14, 16, 'esfera'],
+  [25, 12, 14, 'estrella'], [33, 12, 18, 'esfera'], [40, 40, 16, 'estrella'], [45, 20, 20, 'esfera'],
+  [54, 14, 14, 'estrella'], [63, 10, 18, 'esfera'], [73, 14, 15, 'estrella'], [83, 10, 16, 'esfera'],
+  [92, 34, 16, 'estrella'], [96.5, 18, 20, 'esfera'],
 ];
 
 // Cinta dorada en el borde de un contenedor `relative`, con un brillo que la
