@@ -4,7 +4,7 @@ import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import logoMedraClaro from '../assets/logo/medra-logo-claro.svg';
 import logoMedraOscuro from '../assets/logo/medra-logo-oscuro.svg';
-import { GorroNavidad, GuirnaldaLuces, SaludoNavidad } from '../components/navidad/Navidad';
+import { GorroFiesta, GuirnaldaLuces, SaludoAnioNuevo } from '../components/anioNuevo/AnioNuevo';
 import { obtenerNombreMostrar } from '../utils/nombreMostrar';
 import {
   LogOut, Calendar, UserCircle, ChevronRight, ArrowLeft, FileText,
@@ -760,7 +760,7 @@ const Dashboard = () => {
         >
           <span className="relative">
             <img src={oscuro ? logoMedraOscuro : logoMedraClaro} alt="" className="h-7 w-auto" />
-            <GorroNavidad className="navidad-gorro absolute -top-3.5 -left-2.5 w-6 h-5" />
+            <GorroFiesta className="anio-nuevo-gorro absolute -top-3.5 -left-2.5 w-6 h-5" />
           </span>
           <span aria-hidden="true" className="hidden sm:inline text-titulo-seccion text-tinta-secundaria">ERP</span>
         </button>
@@ -1051,9 +1051,9 @@ const Dashboard = () => {
 
         </nav>
 
-        {/* SALUDO DE TEMPORADA (solo en Navidad) */}
+        {/* SALUDO DE TEMPORADA (solo en Año Nuevo) */}
         <div className="mx-2 mt-2 flex-shrink-0 empty:hidden">
-          <SaludoNavidad colapsado={colapsado} />
+          <SaludoAnioNuevo colapsado={colapsado} />
         </div>
 
         {/* PERÍODO ABIERTO (arriba del pie, separado de él) */}

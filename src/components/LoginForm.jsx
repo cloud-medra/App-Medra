@@ -13,7 +13,7 @@ import loginIllustration from '../assets/login.svg';
 import logoMedra from '../assets/logo/medra-logo-sistema-integral-claro.svg';
 import { motion } from 'framer-motion';
 import PuntosAnimados from './PuntosAnimados';
-import { GorroNavidad, GuirnaldaLuces, Nieve, esTemporadaNavidad } from './navidad/Navidad';
+import { Confeti, FuegosArtificiales, GorroFiesta, GuirnaldaLuces, anioCelebrado, esTemporadaAnioNuevo } from './anioNuevo/AnioNuevo';
 import { MENSAJE_LOGIN_INCORRECTO, MENSAJE_USUARIO_DESHABILITADO } from '../../functions/usuarios/nombreUsuario.mjs';
 
 // El login pasa por la Cloud Function iniciarSesion (functions/usuarios):
@@ -137,13 +137,13 @@ const LoginForm = () => {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center fondo-puntos-login p-4">
       <div className={`relative bg-white rounded-3xl shadow-2xl flex w-full max-w-4xl overflow-hidden min-h-[500px] ${shakeError ? 'shake-error' : ''}`}>
-        <GuirnaldaLuces cantidad={34} className="navidad-guirnalda-arriba" />
+        <GuirnaldaLuces cantidad={34} className="anio-nuevo-guirnalda-arriba" />
 
         <div className="w-full md:w-1/2 p-10 flex flex-col justify-center">
 
           <div className="flex justify-center mb-6">
             <span className="relative inline-block max-w-full">
-            <GorroNavidad className="navidad-gorro absolute -top-5 -left-3 w-11 h-9 z-10" />
+            <GorroFiesta className="anio-nuevo-gorro absolute -top-5 -left-3 w-11 h-9 z-10" />
             <motion.img
               src={logoMedra}
               alt="Medra Sistema Integral"
@@ -246,7 +246,8 @@ const LoginForm = () => {
         <div className="hidden md:flex w-1/2 bg-[#208DD0] p-12 text-white flex-col justify-between relative overflow-hidden">
           {/* Cuadrícula decorativa: detrás del contenido (que va en z-10) y sin recibir clics. */}
           <div aria-hidden="true" className="cuadricula-sutil cuadricula-sutil-clara absolute inset-0 z-0" />
-          <Nieve cantidad={30} className="z-0" />
+          <FuegosArtificiales className="z-0" />
+          <Confeti cantidad={30} className="z-0" />
           <div className="absolute top-0 right-0 w-64 h-64 z-0 pointer-events-none">
             <div className="absolute -top-10 -right-10 w-full h-full bg-white/5 rounded-bl-full"></div>
             <PuntosAnimados className="absolute top-6 right-6" />
@@ -259,9 +260,9 @@ const LoginForm = () => {
             <p className="text-acceso-cuerpo opacity-90">
               Accede a las herramientas del Sistema Integral Medra desde un solo lugar.
             </p>
-            {esTemporadaNavidad() && (
+            {esTemporadaAnioNuevo() && (
               <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-subtitulo">
-                <span aria-hidden="true">🎄</span> ¡Felices fiestas te desea el equipo Medra!
+                <span aria-hidden="true">🎉</span> ¡Feliz {anioCelebrado()} te desea el equipo Medra!
               </p>
             )}
           </div>

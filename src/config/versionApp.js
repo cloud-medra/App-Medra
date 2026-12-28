@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.13',
+    fecha: '2026-12-28',
+    cambios: [
+      '¡Feliz Año Nuevo! La decoración navideña se reemplazó por una de Año Nuevo, visible hasta el 6 de enero: luces doradas en el encabezado, un saludo en el menú lateral, y confeti y fuegos artificiales en la pantalla de inicio de sesión.',
+    ],
+  },
+  {
     version: '1.0.12',
     fecha: '2026-12-24',
     cambios: [
