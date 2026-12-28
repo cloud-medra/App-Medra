@@ -15,31 +15,62 @@ export const esTemporadaAnioNuevo = (fecha = new Date()) => {
 export const anioCelebrado = (fecha = new Date()) =>
   fecha.getMonth() === 11 ? fecha.getFullYear() + 1 : fecha.getFullYear();
 
-const COLORES_LUCES = ['#F5B301', '#FFE08A', '#B8C4D6', '#F5B301', '#E8EDF5'];
 const COLORES_CONFETI = ['#FFD54F', '#FFFFFF', '#F5B301', '#CFD8E6', '#F48FB1'];
 
-// Guirnalda de luces doradas y plateadas que cuelga del borde inferior de un
-// contenedor `relative` (el header). Las luces titilan desfasadas.
-export const GuirnaldaLuces = ({ cantidad = 40, className = '' }) => {
+// Estrella de cuatro puntas, usada en los destellos y en los colgantes.
+const Estrella = ({ className = '', style }) => (
+  <svg viewBox="0 0 24 24" className={className} style={style}>
+    <path d="M12 0 C12.8 7.6 16.4 11.2 24 12 C16.4 12.8 12.8 16.4 12 24 C11.2 16.4 7.6 12.8 0 12 C7.6 11.2 11.2 7.6 12 0 Z" fill="currentColor" />
+  </svg>
+);
+
+// Posición (%) y tamaño (px) de los destellos: irregulares a propósito, para
+// que no parezcan una fila de ampolletas.
+const DESTELLOS = [
+  [4, 9], [13, 13], [21, 8], [33, 11], [42, 8], [54, 14], [63, 9], [72, 11], [84, 8], [93, 13],
+];
+// Colgantes: posición (%), largo del hilo (px), tamaño (px) y forma. Más
+// cortos en el centro de cada mitad, donde van el logo y el título.
+const COLGANTES = [
+  [3, 46, 15, 'estrella'], [7, 26, 8, 'esfera'], [11, 24, 11, 'estrella'], [16, 18, 9, 'esfera'],
+  [24, 14, 11, 'estrella'], [34, 18, 8, 'esfera'], [40, 40, 13, 'estrella'], [45, 22, 9, 'esfera'],
+  [54, 16, 11, 'estrella'], [63, 12, 8, 'esfera'], [73, 18, 12, 'estrella'], [83, 14, 8, 'esfera'],
+  [93, 36, 14, 'estrella'], [97, 26, 9, 'esfera'],
+];
+
+// Cinta dorada en el borde de un contenedor `relative`, con un brillo que la
+// recorre y destellos. Con `colgantes` (login) cuelgan de ella estrellas y
+// esferas; en el header no, porque taparían el contenido de la pantalla.
+export const CintaDorada = ({ colgantes = false, className = '' }) => {
   if (!esTemporadaAnioNuevo()) return null;
   return (
-    <div aria-hidden="true" className={`anio-nuevo-guirnalda pointer-events-none ${className}`}>
-      <svg className="absolute inset-x-0 top-0 w-full h-3" preserveAspectRatio="none" viewBox="0 0 100 10">
-        <path d="M0 1 Q 2.5 7 5 1 T 10 1 T 15 1 T 20 1 T 25 1 T 30 1 T 35 1 T 40 1 T 45 1 T 50 1 T 55 1 T 60 1 T 65 1 T 70 1 T 75 1 T 80 1 T 85 1 T 90 1 T 95 1 T 100 1"
-          fill="none" stroke="#C49A2C" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className="relative flex justify-between px-1">
-        {Array.from({ length: cantidad }, (_, i) => (
-          <span
-            key={i}
-            className="anio-nuevo-luz"
-            style={{
-              '--luz': COLORES_LUCES[i % COLORES_LUCES.length],
-              animationDelay: `${(i % 5) * 0.35}s`,
-            }}
-          />
-        ))}
-      </div>
+    <div aria-hidden="true" className={`anio-nuevo-cinta pointer-events-none ${className}`}>
+      <div className="anio-nuevo-cinta-linea"><span className="anio-nuevo-cinta-brillo" /></div>
+      {!colgantes && DESTELLOS.map(([left, tamano], i) => (
+        <Estrella
+          key={left}
+          className="anio-nuevo-destello"
+          style={{
+            left: `${left}%`,
+            width: tamano,
+            height: tamano,
+            margin: `${-tamano / 2}px 0 0 ${-tamano / 2}px`,
+            animationDelay: `-${(i * 1.7) % 4}s`,
+          }}
+        />
+      ))}
+      {colgantes && COLGANTES.map(([left, largo, tamano, forma], i) => (
+        <span
+          key={left}
+          className="anio-nuevo-colgante"
+          style={{ left: `${left}%`, animationDelay: `-${(i * 1.1) % 5}s` }}
+        >
+          <span className="anio-nuevo-hilo" style={{ height: largo }} />
+          {forma === 'estrella'
+            ? <Estrella className="anio-nuevo-estrella" style={{ width: tamano, height: tamano }} />
+            : <span className="anio-nuevo-esfera" style={{ width: tamano, height: tamano }} />}
+        </span>
+      ))}
     </div>
   );
 };

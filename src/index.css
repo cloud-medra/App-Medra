@@ -151,29 +151,70 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Año Nuevo (components/anioNuevo/AnioNuevo.jsx): guirnalda de luces del
-   header, confeti, fuegos artificiales y gorro. Sin movimiento si el usuario
+/* Año Nuevo (components/anioNuevo/AnioNuevo.jsx): cinta dorada del
+   header y del login, confeti, fuegos artificiales y gorro. Sin movimiento si el usuario
    pide reducirlo. */
-.anio-nuevo-guirnalda {
+.anio-nuevo-cinta {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -9px;
-  height: 14px;
+  bottom: -2px;
+  height: 2px;
   z-index: 1;
 }
-.anio-nuevo-luz {
-  width: 7px;
-  height: 7px;
-  margin-top: 4px;
-  border-radius: 9999px;
-  background: var(--luz);
-  box-shadow: 0 0 6px 1px var(--luz);
-  animation: anio-nuevo-titilar 1.8s ease-in-out infinite;
+.anio-nuevo-cinta-linea {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, #b8860b, #f5c542 20%, #d4a017 40%, #ffe08a 60%, #d4a017 80%, #b8860b);
 }
-@keyframes anio-nuevo-titilar {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+.anio-nuevo-cinta-brillo {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 40%, #fffbe6 50%, transparent 60%);
+  animation: anio-nuevo-recorrer 6s ease-in-out infinite;
+}
+@keyframes anio-nuevo-recorrer {
+  from { transform: translateX(-60%); }
+  70%, to { transform: translateX(60%); }
+}
+.anio-nuevo-destello {
+  position: absolute;
+  top: 50%;
+  color: #e5ac1a;
+  filter: drop-shadow(0 0 3px rgb(245 197 66 / 0.8));
+  animation: anio-nuevo-destellar 4s ease-in-out infinite;
+}
+@keyframes anio-nuevo-destellar {
+  0%, 100% { transform: scale(0.35); opacity: 0.2; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+.anio-nuevo-colgante {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 0;
+  animation: anio-nuevo-mecer 5s ease-in-out infinite;
+}
+@keyframes anio-nuevo-mecer {
+  0%, 100% { transform: translateX(-50%) rotate(-4deg); }
+  50% { transform: translateX(-50%) rotate(4deg); }
+}
+.anio-nuevo-hilo {
+  width: 1px;
+  background: linear-gradient(#d4a017, #f5c542);
+}
+.anio-nuevo-estrella {
+  margin-top: -1px;
+  color: #f0b91f;
+  filter: drop-shadow(0 1px 2px rgb(184 134 11 / 0.45));
+}
+.anio-nuevo-esfera {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 32% 28%, #fff6d1, #f5c542 45%, #b8860b);
+  box-shadow: 0 1px 3px rgb(184 134 11 / 0.45);
 }
 .anio-nuevo-confeti {
   position: absolute;
@@ -209,15 +250,19 @@
   50% { transform: rotate(-14deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .anio-nuevo-luz,
+  .anio-nuevo-destello,
+  .anio-nuevo-colgante,
   .anio-nuevo-gorro { animation: none; }
   .anio-nuevo-gorro { transform: rotate(-18deg); }
+  .anio-nuevo-colgante { transform: translateX(-50%); }
+  .anio-nuevo-cinta-brillo,
   .anio-nuevo-confeti,
   .anio-nuevo-fuego { display: none; }
 }
 /* Variante colgada del borde superior (tarjeta del login). */
-.anio-nuevo-guirnalda.anio-nuevo-guirnalda-arriba {
+.anio-nuevo-cinta.anio-nuevo-cinta-arriba {
   top: 0;
   bottom: auto;
+  height: 3px;
   z-index: 20;
 }

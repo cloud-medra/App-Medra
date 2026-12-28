@@ -4,7 +4,7 @@ import { useUser } from '../context/UserContext';
 import { useTheme } from '../context/ThemeContext';
 import logoMedraClaro from '../assets/logo/medra-logo-claro.svg';
 import logoMedraOscuro from '../assets/logo/medra-logo-oscuro.svg';
-import { GorroFiesta, GuirnaldaLuces, SaludoAnioNuevo } from '../components/anioNuevo/AnioNuevo';
+import { CintaDorada, GorroFiesta, SaludoAnioNuevo } from '../components/anioNuevo/AnioNuevo';
 import { obtenerNombreMostrar } from '../utils/nombreMostrar';
 import {
   LogOut, Calendar, UserCircle, ChevronRight, ArrowLeft, FileText,
@@ -933,7 +933,7 @@ const Dashboard = () => {
           )}
         </div>
         </div>
-        <GuirnaldaLuces />
+        <CintaDorada />
       </header>
 
       <div className="relative flex flex-1 min-h-0">

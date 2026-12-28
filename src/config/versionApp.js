@@ -10,6 +10,13 @@
 
 export const HISTORIAL_VERSIONES = [
   {
+    version: '1.0.14',
+    fecha: '2026-12-28',
+    cambios: [
+      'Decoración de Año Nuevo: las luces de arriba se cambiaron por una cinta dorada con destellos y, en la pantalla de inicio de sesión, estrellas y esferas colgantes.',
+    ],
+  },
+  {
     version: '1.0.13',
     fecha: '2026-12-28',
     cambios: [

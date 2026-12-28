@@ -13,7 +13,7 @@ import loginIllustration from '../assets/login.svg';
 import logoMedra from '../assets/logo/medra-logo-sistema-integral-claro.svg';
 import { motion } from 'framer-motion';
 import PuntosAnimados from './PuntosAnimados';
-import { Confeti, FuegosArtificiales, GorroFiesta, GuirnaldaLuces, anioCelebrado, esTemporadaAnioNuevo } from './anioNuevo/AnioNuevo';
+import { CintaDorada, Confeti, FuegosArtificiales, GorroFiesta, anioCelebrado, esTemporadaAnioNuevo } from './anioNuevo/AnioNuevo';
 import { MENSAJE_LOGIN_INCORRECTO, MENSAJE_USUARIO_DESHABILITADO } from '../../functions/usuarios/nombreUsuario.mjs';
 
 // El login pasa por la Cloud Function iniciarSesion (functions/usuarios):
@@ -137,7 +137,7 @@ const LoginForm = () => {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center fondo-puntos-login p-4">
       <div className={`relative bg-white rounded-3xl shadow-2xl flex w-full max-w-4xl overflow-hidden min-h-[500px] ${shakeError ? 'shake-error' : ''}`}>
-        <GuirnaldaLuces cantidad={34} className="anio-nuevo-guirnalda-arriba" />
+        <CintaDorada colgantes className="anio-nuevo-cinta-arriba" />
 
         <div className="w-full md:w-1/2 p-10 flex flex-col justify-center">
 
