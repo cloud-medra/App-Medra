@@ -364,6 +364,51 @@
       "density": "SPARSE_ALL"
     },
     {
+      "collectionGroup": "maestros_codigos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tipo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaRegistro",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "maestros_codigos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "segmento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaRegistro",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "maestros_codigos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "clase",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaRegistro",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
       "collectionGroup": "detalles",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
