@@ -755,6 +755,28 @@ service cloud.firestore {
       }
     }
 
+    // Códigos eliminados (web nueva → Códigos → Eliminados), separados de
+    // maestros_codigos. Solo se entra eliminando un código que existe y solo se
+    // sale restaurándolo, en la misma transacción. No se editan.
+    function eliminaCodigos() {
+      return esDev()
+        || accionEnSubvistaCodigos('/maestros/codigosMaestros/pendientes')
+        || accionEnSubvistaCodigos('/maestros/codigosMaestros/conCodigo');
+    }
+    function accionEnSubvistaCodigos(ruta) {
+      return tieneItem('maestros', '/maestros/codigosMaestros') && accionPermitida(ruta, 'tabla_datos', 'action_eliminar');
+    }
+    match /maestros_codigos_eliminados/{codigoId} {
+      allow read: if estaActivo() && eliminaCodigos();
+      allow create: if estaActivo() && eliminaCodigos()
+        && request.resource.data.eliminadoPorUid == request.auth.uid
+        && exists(/databases/$(database)/documents/maestros_codigos/$(codigoId))
+        && !existsAfter(/databases/$(database)/documents/maestros_codigos/$(codigoId));
+      allow update: if false;
+      allow delete: if estaActivo() && eliminaCodigos()
+        && existsAfter(/databases/$(database)/documents/maestros_codigos/$(codigoId));
+    }
+
     // CX (cirugías): se agregan desde Maestros o desde el campo CX de Implantes →
     // Gestiones; editar y eliminar, solo desde Maestros. Siempre en mayúsculas y
     // sin comas (la coma separa las CX de un código, ver functions/cx).
