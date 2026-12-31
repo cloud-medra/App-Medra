@@ -32,7 +32,7 @@ const {
   agruparLineasEgreso, aplicarMovimientoCentro, aplicarAccionTransito, accionTransito, normalizarIdEntrega,
   ESTADOS_INVENTARIO, NO_CONTADOS, MAX_CONTEOS_POR_ENVIO, MAX_NOMBRE_INVENTARIO, diferenciaLinea, resumenInventario,
   aplicarConteo, idLote,
-  validarCaja, validarOrdenCaja, idsOrdenadosCaja, validarDuplicadoCaja, productosDuplicados, totalesCaja, resultadoInventarioCaja, repartirFEFO, planReposicionCaja,
+  validarCaja, validarOrdenCaja, idsOrdenadosCaja, validarDuplicadoCaja, productosDuplicados, totalesCaja, resultadoInventarioCaja, repartirFEFO, repartirElegidos, planReposicionCaja,
   planCorreccionCaja, claveLoteReposicion, valorDevolucionLote,
   saldoDe, fotoSaldo, datosPropietario, movimientoDeAccion, DESDE, ACCIONES_SOBRE_TRANSITO, lotesPropios,
   validarConsignacion,
@@ -1469,9 +1469,11 @@ const crearDestinoStock = (cfg) => {
     });
   };
 
-  // Reposición desde la Bodega General: { [campoId], cantidades: { [productoId]: n } }.
+  // Reposición desde la Bodega General: { [campoId], cantidades: { [productoId]: n } },
+  // o { [campoId], lotes: { [productoId]: { [loteId]: n } } } si el usuario elige
+  // los lotes (ej. solo los ya esterilizados): salen esos y ningún otro.
   // Solo usa stock propio (nunca lotes consignados).
-  // En UNA transacción: reparte cada cantidad entre los lotes en orden FEFO
+  // En UNA transacción: reparte cada cantidad entre los lotes (los elegidos o, sin elegir, en orden FEFO
   // (misma regla que las salidas), baja el disponible de cada lote y producto
   // con movimientos `tipoSalida` (motivo "Reposición caja: {nombre}"), suma lo
   // repuesto al stock actual y guarda la reposición (repuesto y pendiente) en
@@ -1479,7 +1481,10 @@ const crearDestinoStock = (cfg) => {
   const reponerComo = (db, por, datos = {}) => {
     const id = String(datos[campoId] || '');
     if (!id) throw error('invalid-argument', 'Falta la caja.');
-    const cantidades = datos.cantidades && typeof datos.cantidades === 'object' ? datos.cantidades : {};
+    const elegidos = datos.lotes && typeof datos.lotes === 'object' ? datos.lotes : null;
+    const cantidades = elegidos
+      ? Object.fromEntries(Object.entries(elegidos).map(([pid, porLote]) => [pid, Object.values(porLote || {}).reduce((n, x) => n + Number(x), 0)]))
+      : (datos.cantidades && typeof datos.cantidades === 'object' ? datos.cantidades : {});
     const productoIds = Object.keys(cantidades).filter((pid) => Number(cantidades[pid]) > 0);
     if (!productoIds.length) throw new HttpsError('invalid-argument', 'Ingresa al menos una cantidad a reponer.');
     if (productoIds.length > MAX_LINEAS_EGRESO) throw new HttpsError('invalid-argument', `Máximo ${MAX_LINEAS_EGRESO} productos por reposición.`);
@@ -1522,7 +1527,8 @@ const crearDestinoStock = (cfg) => {
         const p = productos.get(linea.productoId);
         let partes;
         try {
-          partes = repartirFEFO(lotesPorProducto.get(linea.productoId), linea.cantidad);
+          const lotes = lotesPorProducto.get(linea.productoId);
+          partes = elegidos ? repartirElegidos(lotes, elegidos[linea.productoId]) : repartirFEFO(lotes, linea.cantidad);
         } catch (e) {
           throw new ErrorStock(`${p.nombre}: ${e.message}`);
         }

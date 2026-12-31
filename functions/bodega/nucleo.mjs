@@ -843,6 +843,23 @@ export const repartirFEFO = (lotes, cantidad) => {
   return partes;
 };
 
+// Lo mismo, pero con los lotes que eligió el usuario: { [loteId]: cantidad }.
+// `lotes` son los que se pueden usar (ver lotesPropios): uno que no esté ahí,
+// o que ya no tenga esa cantidad, se rechaza; nunca se cambia por otro.
+export const repartirElegidos = (lotes, elegidos = {}) => {
+  const pendientes = new Map(Object.entries(elegidos || {}));
+  const partes = lotesFEFO(lotes).filter((l) => pendientes.has(l.id)).map((l) => {
+    const cantidad = Number(pendientes.get(l.id));
+    pendientes.delete(l.id);
+    if (!Number.isInteger(cantidad) || cantidad <= 0) throw new ErrorStock(`Lote ${l.lote || 'sin lote'}: la cantidad debe ser un número entero mayor que cero.`);
+    const hay = Number(l.disponible) || 0;
+    if (cantidad > hay) throw new ErrorStock(`Lote ${l.lote || 'sin lote'}: solo quedan ${hay}.`);
+    return { loteId: l.id, lote: l.lote || null, vencimiento: l.vencimiento || null, cantidad };
+  });
+  if (pendientes.size > 0) throw new ErrorStock('Un lote elegido ya no tiene stock propio disponible. Vuelve a elegir los lotes.');
+  return partes;
+};
+
 // Solo los lotes de stock propio (no consignado).
 export const lotesPropios = (lotes) => lotes.filter((l) => !l.propietarioId);
 

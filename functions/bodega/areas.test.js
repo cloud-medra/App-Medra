@@ -72,6 +72,33 @@ describe('áreas: flujo completo', () => {
     await expect(servicio.guardarAreaComo(db, POR, { nombre: 'pabellon 2', productos: [] })).rejects.toThrow('Ya existe un área llamada');
   });
 
+  it('reposición con los lotes elegidos: salen esos y ningún otro', async () => {
+    const id = await crearArea();
+    const repo = await servicio.reponerAreaComo(db, POR, { areaId: id, lotes: { ag21: { l21b: 3, l21a: 1 }, ag23: { l23: 2 } } });
+    expect(repo).toMatchObject({ totalRepuesto: 6, totalPendiente: 4 });
+    expect(['l21a', 'l21b', 'l23'].map((l) => datos.get(`bodega_lotes/${l}`).disponible)).toEqual([7, 9, 1]);
+    expect(datos.get('bodega_productos/ag21')).toMatchObject({ disponible: 16, valorStock: 1600 });
+    expect(area(id).productos.ag21.stockActual).toBe(4);
+    expect(filas('bodega_movimientos/').filter((m) => m.tipo === 'REPOSICION_AREA').map((m) => [m.loteId, m.cantidad]).sort()).toEqual([['l21a', 1], ['l21b', 3], ['l23', 2]]);
+  });
+
+  it('con lotes elegidos rechaza, sin escribir, lo que no alcanza, no existe, es de otro producto, consignado o pasa del faltante', async () => {
+    const id = await crearArea();
+    datos.set('bodega_lotes/cons', { productoId: 'ag21', lote: 'Z', vencimiento: null, disponible: 9, propietarioId: 'e1' });
+    datos.set('bodega_lotes/l21a', { ...datos.get('bodega_lotes/l21a'), disponible: 2 });
+    const antes = JSON.stringify([...datos]);
+    const con = (lotes) => expect((async () => servicio.reponerAreaComo(db, POR, { areaId: id, lotes }))()).rejects;
+    await con({ ag21: { l21a: 3 } }).toThrow('solo quedan 2');
+    await con({ ag21: { nada: 1 } }).toThrow('Vuelve a elegir');
+    await con({ ag21: { l23: 1 } }).toThrow('Vuelve a elegir');
+    await con({ ag21: { cons: 1 } }).toThrow('Vuelve a elegir');
+    await con({ ag21: { l21b: 6 } }).toThrow('faltante');
+    await con({ ag21: { l21a: 1.5, l21b: 1.5 } }).toThrow('entero');
+    await con({ ag21: { l21a: -1, l21b: 3 } }).toThrow('entero');
+    await con({}).toThrow('al menos una cantidad');
+    expect(JSON.stringify([...datos])).toBe(antes);
+  });
+
   it('inventario, reposición FEFO desde la Bodega General y corrección', async () => {
     const id = await crearArea();
     await servicio.inventariarAreaComo(db, POR, { areaId: id, conteos: { ag21: 0, ag23: 0 } });
